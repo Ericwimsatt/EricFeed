@@ -18,13 +18,15 @@ Identify an essay by its publisher URL when known, and store capture provenance 
 
 ## Phone capture
 
-- **Android.** Where supported, install the EricFeed web app and register it as a share target. Sharing from the browser sends the publisher or archive URL to EricFeed's capture endpoint.
+- **Android.** Register the installed Android app as a share target. Sharing from the browser sends the publisher or archive URL to EricFeed's capture endpoint.
 - **iPhone.** Offer a Share Sheet Shortcut that accepts the shared URL and opens EricFeed's signed-in save flow. If capturing the rendered page matters, test a Safari-only Shortcut that reads the active page. A Safari extension is another option for that flow.
 - **Any phone.** Paste the URL into EricFeed. A URL-only save can be completed later with desktop capture or an attached snapshot if the server cannot get the full essay.
 
 ## Offline reader and backend
 
-Start with an installable web app. A service worker serves the app from its local cache in airplane mode. Store the downloaded library index and reading positions in IndexedDB, with article bodies and images in device storage managed by the browser. A download is ready only after its text and required assets are present. Load essays and images as the reader opens them, and sync progress after reconnecting. Request persistent storage where supported and check how downloads behave on the target Android tablet. Native Android is the next option if the tablet's browser fails the offline checks.
+Build a small installed Android app as the primary flight reader. Bundle the reader interface in the app, keep downloaded bodies and images in app-private persistent files, and keep the library index and per-essay positions in a local database. Files for a flight belong in persistent app storage, outside the app cache and Chrome's site storage. A download is ready only after its text and required assets are present. Load essays and images as the reader opens them, and sync progress after reconnecting. Use the trip tablet's Android version and WebView compatibility to choose the implementation. Sharing the web reader interface is an option if it runs well on that device.
+
+Use the web app for iPhone access initially, with a Home Screen shortcut and the same Google profile. Browser-managed offline storage is optional on iOS, and the EPUB remains a portable flight copy. If iPhone or iPad becomes a primary offline reading device, add an installed iOS app with its own bundled reader and persistent files. Reuse the article format, backend API, and reader interface where practical.
 
 An EPUB export can package the whole readable library or a selected flight batch as one book, with each essay as a chapter and images included. An EPUB reader can keep its own offline reading position. The export carries a point-in-time copy of the essays while EricFeed provides the live library and sync.
 
@@ -40,7 +42,7 @@ Use Google sign-in for a single authorized profile. Host the app and API on Clou
 
 ## Technical decisions to make
 
-- Validate browser storage and offline reading on the trip tablet. Check EPUB export as a portable backup.
+- Confirm the trip tablet's Android version and WebView support. Validate the installed reader's persistent storage and check EPUB export as a portable backup.
 - Measure how often representative sources need a snapshot and how often snapshot lookup and extraction succeed.
 - Verify the phone sharing flow on the actual phone browser and choose how Google sign-in pairs the Chrome extension with the profile.
 
@@ -51,5 +53,5 @@ Use Google sign-in for a single authorized profile. Host the app and API on Clou
 - Run discovery on demand. Confirm the progress bar advances as feeds and captures finish, survives reopening the app, and reports failures and additions separately. Confirm repeat clicks show the current run.
 - Verify a desktop save and a phone save appear in the same Google profile.
 - Capture an ordinary publisher article through Chrome and a teaser through the snapshot fallback. Verify that both save complete reading copies and that active content is stripped from every import path.
-- Download an actual batch on the old tablet. Toggle airplane mode, restart the tablet, open the library, and read several essays with images. Resume a partially read essay and finish it offline, then reconnect and confirm completion syncs.
+- Download an actual batch in the Android app. Clear EricFeed's Chrome site data, toggle airplane mode, restart the tablet, and read several essays with images in the installed app. Resume a partially read essay and finish it offline, then reconnect and confirm completion syncs.
 - Interrupt a download and confirm it can resume or retry. A partial download, teaser, or failed archive import must never be marked ready to read offline.
