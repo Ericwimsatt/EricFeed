@@ -7,34 +7,49 @@ EricFeed is a private read-it-later library for essays. Save things while browsi
 - **Browse the library.** Show each essay with a title and cover art. Keep the Roblox browsing reference as a direction for illustrated cards. Include Continue Reading and Recently Added sections, and filters for publication and how an essay entered the library (saved by me or added automatically). Use the saved date for Recently Added and keep publication date separately.
 - **Get the source right.** A Substack essay shows the newsletter's name with a small Substack icon. A magazine essay shows its publication or section, such as The Atlantic or FT Alphaville. Preserve the publisher link and the archive snapshot link independently, so an article saved via archive.is still shows its publication.
 - **Save from desktop and phone.** Provide a Chrome extension for the current page and a phone share action where the platform supports it. Include a paste-link entry point on any signed-in device and bulk URL import for loading a reading list. Accept publisher URLs and existing archive.is snapshot URLs. Keep one library entry when the same essay arrives through two routes and retain both manual and automatic save history.
-- **Bring in new essays each morning.** Poll a short, configurable list of publication feeds, starting with RSS or Atom. For each source, control whether new items are added automatically. Add fresh entries only, and show whether complete text is ready or an item needs a usable copy. A missed run can catch up without duplicating articles.
+- **Bring in new essays each morning.** Poll a short, configurable list of RSS or Atom feeds. For each source, control whether new items are added automatically. Add fresh entries only, and show whether complete text is ready or an item needs a usable copy. A missed run can catch up without duplicating articles. A **Run now** action starts the same job on demand, with a progress bar and a summary of what was added, what needs a capture, and which feeds failed.
 - **Prepare for a flight.** Download selected essays or the full readable library while online. Show what is ready on this device, what is still downloading, and which essays need attention. Store readable text, cover art, and available article images locally. Save reading position and completion locally and sync them when connectivity returns. The downloaded library opens in airplane mode after a restart, without a new sign-in.
 
 ## Capture and archive handling
 
-Use the publisher URL to identify an essay when it is known. An archive snapshot is another copy of that essay. Extract the readable article and available images into a private, sanitized copy. Record how it was obtained and remove embedded scripts and external embeds from the reader copy. Distinguish a complete capture from a teaser, a missing snapshot, or a failed extraction.
+On desktop, the primary path is a click on the Chrome extension. Capture the full article as rendered in the current tab, including available figures and images. If the page provides only a teaser or extraction fails, fall back to an existing archive.is snapshot. Accept a snapshot URL directly, including from a phone or an already open archive tab. Test retrieval of supplied snapshots and the reliability of automatically finding an existing snapshot for the publisher URL. If neither path yields a complete copy, keep the entry available for a later capture or HTML/text import.
 
-A supplied archive.is snapshot is a first-class save input. Test server-side import against representative links early. If automated retrieval fails, keep the entry and let the user attach a readable copy via deliberate desktop capture or HTML/text import. Eligible feed items can be discovered even when their full text is unavailable. Evaluate automatic lookup of existing snapshots separately, including how often it yields a complete, usable copy.
+Identify an essay by its publisher URL when known, and store capture provenance and the snapshot URL separately. The server sanitizes every reading copy before storing or serving it, including Chrome captures, snapshots, feed content, and HTML imports. Keep readable formatting, strip scripts, event handlers and external embeds, and store approved images privately for offline use. A teaser or failed capture stays distinguishable from a complete copy. For an item saved from a phone or discovered by polling, try full text from the source first and use the same snapshot fallback when needed.
+
+## Phone capture
+
+- **Android.** Where supported, install the EricFeed web app and register it as a share target. Sharing from the browser sends the publisher or archive URL to EricFeed's capture endpoint.
+- **iPhone.** Offer a Share Sheet Shortcut that accepts the shared URL and opens EricFeed's signed-in save flow. If capturing the rendered page matters, test a Safari-only Shortcut that reads the active page. A Safari extension is another option for that flow.
+- **Any phone.** Paste the URL into EricFeed. A URL-only save can be completed later with desktop capture or an attached snapshot if the server cannot get the full essay.
+
+## Offline reader and backend
+
+Start with an installable web app. A service worker serves the app from its local cache in airplane mode. Store the downloaded library index and reading positions in IndexedDB, with article bodies and images in device storage managed by the browser. A download is ready only after its text and required assets are present. Load essays and images as the reader opens them, and sync progress after reconnecting. Request persistent storage where supported and check how downloads behave on the target Android tablet. Native Android is the next option if the tablet's browser fails the offline checks.
+
+An EPUB export can package the whole readable library or a selected flight batch as one book, with each essay as a chapter and images included. An EPUB reader can keep its own offline reading position. The export carries a point-in-time copy of the essays while EricFeed provides the live library and sync.
+
+Use Google sign-in for a single authorized profile. Host the app and API on Cloudflare Workers, keep library metadata, reading progress, and poll runs in D1, and store reading copies and images in private R2. The morning schedule and **Run now** start the same background job. If a poll is already running, show its progress. Record completed feeds during discovery and completed article attempts during capture, including successes and failures, so the app can reload the status after a tab is closed.
 
 ## Build order
 
 1. **Validate both hard parts.** Use an actual trip tablet and a sample set with public Substack posts, The Atlantic and FT Alphaville links, and archive.is snapshots. Prove that the chosen capture path gets full text and that a downloaded batch survives airplane mode and restart.
 2. **Build the private library.** Add Google sign-in, bulk and single URL import, publication metadata, archive provenance, local downloads, and progress sync.
-3. **Make saving quick.** Add the Chrome extension and a phone sharing path. Keep the paste-link and readable-copy imports available.
-4. **Automate discovery.** Add the morning run, source settings, and retry and deduplication behavior. Investigate source-specific adapters only where feeds leave a meaningful gap.
+3. **Make saving quick.** Build the Chrome extension's full-article capture, snapshot fallback, and phone sharing. Keep the paste-link and readable-copy imports available.
+4. **Automate discovery.** Add the morning run, on-demand polling with progress, source settings, retries, and deduplication. Investigate source-specific adapters only where feeds leave a meaningful gap.
 5. **Design the browsing experience.** Decide layout and cover treatment with real article data and on the target tablet.
 
 ## Technical decisions to make
 
-- Compare an installable web reader with a native Android reader. Evaluate a downloadable EPUB as a portable flight backup.
-- Compare server-side extraction, browser-assisted capture, and HTML/text import for the snapshot path.
-- Compare RSS-first discovery with forwarded newsletters and selective publication-specific adapters.
-- Evaluate Cloudflare Workers for the API and scheduling, D1 for profile and library records, and private R2 storage for article bodies and images. Choose how to connect Google sign-in to the API and capture clients.
+- Validate browser storage and offline reading on the trip tablet. Check EPUB export as a portable backup.
+- Measure how often representative sources need a snapshot and how often snapshot lookup and extraction succeed.
+- Verify the phone sharing flow on the actual phone browser and choose how Google sign-in pairs the Chrome extension with the profile.
 
 ## Release checks
 
 - Bulk-save a mixed list, including an archive.is link, and confirm source names and manual/automatic filters are accurate.
 - Run morning discovery twice and manually save a previously imported article. Confirm the library has one essay with both histories.
+- Run discovery on demand. Confirm the progress bar advances as feeds and captures finish, survives reopening the app, and reports failures and additions separately. Confirm repeat clicks show the current run.
 - Verify a desktop save and a phone save appear in the same Google profile.
+- Capture an ordinary publisher article through Chrome and a teaser through the snapshot fallback. Verify that both save complete reading copies and that active content is stripped from every import path.
 - Download an actual batch on the old tablet. Toggle airplane mode, restart the tablet, open the library, and read several essays with images. Resume a partially read essay and finish it offline, then reconnect and confirm completion syncs.
 - Interrupt a download and confirm it can resume or retry. A partial download, teaser, or failed archive import must never be marked ready to read offline.
