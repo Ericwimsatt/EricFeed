@@ -17,7 +17,12 @@ EricFeed is a private read-it-later library for essays. Save things while browsi
 
 ## Capture and archive handling
 
-On desktop, the primary path is a click on the Chrome extension. Capture the full article as rendered in the current tab, including available figures and images. If the page provides only a teaser or extraction fails, fall back to an existing archive.is snapshot. Accept a snapshot URL directly, including from a phone or an already open archive tab. Test retrieval of supplied snapshots and the reliability of automatically finding an existing snapshot for the publisher URL. If neither path yields a complete copy, keep the entry available for a later capture or HTML/text import.
+Use the Quick save layout for the Chrome popup. Show the article title and one byline above **Save Article**, and the issue or listing above **Save Publication**. Inherit the colors, typography, and button component from the main app’s [Shelves design](designs/homepage/shelves.html).
+
+- **Save Article** uploads the rendered HTML from a readable signed-in tab for cleaning and metadata extraction. For a public article, it can send the URL so EricFeed can fetch it. If the tab only shows a preview, show an error and ask the user to confirm **Save link only** or **Cancel**. Save a confirmed link under **Needs capture** until EricFeed has verified the full text.
+- **Save Publication** queues article links from the latest issue or recent posts with one click. If EricFeed can’t identify the right listing, suggest the publication home page and let the user choose another detected listing before adding links. Use the browser’s publisher sign-in when capturing individual articles that require it.
+
+Capture available figures and images with the rendered article. When a URL fetch or extraction fails, try an existing archive.is snapshot. Accept a snapshot URL directly, including from a phone or an already open archive tab. Test retrieval of supplied snapshots and the reliability of automatically finding an existing snapshot for the publisher URL. If neither path yields a complete copy, keep the entry available for a later capture or HTML/text import.
 
 Identify an essay by its publisher URL when known, and store capture provenance and the snapshot URL separately. The server sanitizes every reading copy before storing or serving it, including Chrome captures, snapshots, feed content, and HTML imports. Keep readable formatting, strip scripts, event handlers and external embeds, and store approved images privately for offline use. A teaser or failed capture stays distinguishable from a complete copy. For an item saved from a phone or discovered by polling, try full text from the source first and use the same snapshot fallback when needed.
 
