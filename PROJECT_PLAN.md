@@ -2,6 +2,11 @@
 
 EricFeed is a private read-it-later library for essays. Save things while browsing, spend a few minutes downloading the library before a flight, then open it on an old Android tablet and pick up where you left off. A single Google sign-in connects the desktop, phone, and tablet to the same profile.
 
+## Detailed plans
+
+- [Data structure and Chrome capture contract](DATA_STRUCTURE_PLAN.md)
+- [Automatic import, progress, and telemetry](AUTOMATIC_IMPORT_PLAN.md)
+
 ## What it should do
 
 - **Browse the library.** Show each essay with a title and cover art. Keep the Roblox browsing reference as a direction for illustrated cards. Include Continue Reading and Recently Added sections, and filters for publication and how an essay entered the library (saved by me or added automatically). Use the saved date for Recently Added and keep publication date separately.
