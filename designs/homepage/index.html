@@ -1,0 +1,303 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Design chooser</title>
+  <script defer src="options.js"></script>
+  <script defer src="settings.js"></script>
+  <script defer src="editors.js"></script>
+  <script defer src="chooser.js"></script>
+  <style>
+    :root {
+      --surface: #fcfdff;
+      --canvas: #e9eef3;
+      --ink: #19252f;
+      --muted: #485a6a;
+      --line: #c7d2dc;
+      --accent: #19564b;
+      --active: #ddf1e9;
+      font: 100%/1.45 system-ui, sans-serif;
+      color: var(--ink);
+      background: var(--canvas);
+    }
+    * { box-sizing: border-box; }
+    [hidden] { display: none !important; }
+    body { margin: 0; }
+    h1, h2, h3, p { margin: 0; overflow-wrap: anywhere; }
+    a { color: var(--accent); text-underline-offset: .2em; }
+    :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+    ::selection { background: var(--active); color: var(--ink); }
+    button, select, textarea { font: inherit; color: inherit; }
+    button, select {
+      min-height: 44px;
+      max-width: 100%;
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      padding: 7px 12px;
+      background: var(--surface);
+    }
+    button, select { cursor: pointer; }
+    button:hover { border-color: var(--muted); }
+    button[aria-expanded="true"] {
+      color: var(--accent);
+      border-color: var(--accent);
+      background: var(--active);
+    }
+    button.primary {
+      color: white;
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+    button.primary:hover { background: #103f37; }
+    .toolbar {
+      position: sticky;
+      z-index: 1;
+      top: 0;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px 24px;
+      padding: 12px clamp(12px, 2.5vw, 32px);
+      border-bottom: 1px solid var(--line);
+      background: var(--surface);
+    }
+    h1 { font-size: 1.25rem; letter-spacing: -.025em; }
+    h2 { font-size: 1rem; }
+    .actions, .card-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .actions { font-size: .875rem; }
+    .view-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; min-width: 0; max-width: 100%; }
+    #toggle-controls { display: grid; place-items: center; width: 44px; padding: 0; }
+    #toggle-controls[aria-expanded="true"] svg { transform: rotate(180deg); }
+    .workspace { display: grid; grid-template-columns: minmax(0, 1fr); }
+    .controls {
+      container-type: inline-size;
+      min-width: 0;
+      width: min(100%, 560px);
+      align-self: start;
+      justify-self: center;
+      margin-block-start: 16px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface);
+    }
+    .controls-header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 4px 10px;
+      padding: 2px 9px;
+      border-block-end: 1px solid var(--line);
+    }
+    .color-labels { display: inline-flex; gap: 4px; align-items: center; margin-inline-start: auto; font-size: .75rem; }
+    .color-labels input { accent-color: var(--accent); }
+    .controls-header button {
+      padding-inline: 0;
+      border-color: transparent;
+      color: var(--accent);
+      background: none;
+      text-decoration: underline;
+      text-underline-offset: .2em;
+    }
+    #fields, .field-grid { display: grid; grid-template-columns: minmax(0, 1fr); }
+    .field-section { grid-column: 1 / -1; }
+    .field-section h3 { background: var(--active); padding: 5px 9px; font-size: .78rem; }
+    .field {
+      display: grid;
+      align-content: start;
+      min-width: 0;
+      padding: 5px 8px;
+      gap: 3px;
+      border-block-end: 1px solid var(--line);
+      font-size: .8rem;
+    }
+    .field > label { font-weight: 650; overflow-wrap: anywhere; }
+    .field-actions { display: grid; justify-items: end; gap: 3px; min-width: 0; }
+    .field :is(select, button) { min-height: 32px; padding: 4px 6px; font-size: .78rem; }
+    .field select { min-width: 0; width: 100%; text-overflow: ellipsis; }
+    .swatches { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px; }
+    .swatch { display: block; width: 22px; height: 13px; border: 1px solid #718393; border-radius: 3px; }
+    .field .swatch-edit {
+      display: grid;
+      justify-items: center;
+      gap: 3px;
+      min-height: 36px;
+      width: 2.95rem;
+      padding: 3px;
+      border-color: transparent;
+      background: transparent;
+      color: var(--muted);
+      font-size: .65rem;
+      line-height: 1.15;
+      text-align: center;
+    }
+    .field .swatch-edit:is(:hover, [aria-expanded="true"]) { border-color: var(--line); background: var(--active); }
+    .swatch-edit .swatch { width: 100%; height: 16px; }
+    .swatch-label { overflow-wrap: anywhere; }
+    #fields[data-color-labels="false"] .swatch-label { display: none; }
+    @container (min-width: 340px) {
+      #fields, .field-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .field-grid > .field:nth-child(odd) { border-inline-end: 1px solid var(--line); }
+    }
+    #option-editor {
+      position: fixed;
+      inset: auto;
+      box-sizing: border-box;
+      width: min(310px, calc(100vw - 16px));
+      max-height: calc(100dvh - 16px);
+      overflow: auto;
+      margin: 0;
+      padding: 10px;
+      border: 1px solid var(--line);
+      border-radius: 10px;
+      background: var(--surface);
+      color: var(--ink);
+      box-shadow: 0 6px 20px #19252f30;
+      font-size: .84rem;
+    }
+    #option-editor :is(button, select) { min-height: 34px; padding: 4px 8px; }
+    .editor-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+    .editor-header h2 { font-size: .9rem; }
+    .editor-body { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-block-start: 6px; }
+    .editor-body label { display: grid; flex: 1 1 105px; min-width: 0; gap: 3px; }
+    .editor-body input { font: inherit; accent-color: var(--accent); }
+    .editor-body :is(input[type="text"], input[type="number"]) {
+      min-width: 0;
+      padding: 5px 7px;
+      border: 1px solid var(--line);
+      border-radius: 5px;
+    }
+    .editor-body input[type="text"] { width: 95px; }
+    .editor-body input[type="color"] { width: 48px; height: 32px; }
+    .editor-numeric { display: grid; grid-template-columns: minmax(0, 1fr) 75px; }
+    .editor-numeric input[type="range"] { width: 100%; margin: 0; }
+    .editor-value { grid-column: 1 / -1; color: var(--muted); }
+    .editor-actions { display: flex; justify-content: flex-end; }
+    .editor-actions:has(button:not([hidden])) { margin-block-start: 8px; }
+    main { min-width: 0; padding: 16px clamp(12px, 2.5vw, 32px) 32px; }
+    .stage-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 4px 16px;
+      min-height: 32px;
+      margin-block-end: 10px;
+    }
+    .stage-header p, .summary { color: var(--muted); font-size: .8125rem; }
+    #previews {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+      align-items: start;
+      gap: 16px;
+    }
+    .card {
+      min-width: 0;
+      overflow: hidden;
+      border: 1px solid var(--line);
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    .card-header { padding: 12px 14px 10px; }
+    .card-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 14px; }
+    .card-actions { gap: 0 12px; font-size: .8125rem; }
+    .card-actions a, .card-actions button { display: inline-flex; align-items: center; min-height: 44px; }
+    .card-actions button { border: 0; padding-inline: 0; color: var(--accent); text-decoration: underline; text-underline-offset: .2em; }
+    .card-actions button:hover, .controls-header button:hover { color: var(--ink); }
+    .summary { margin-block-start: 3px; }
+    .preview-area { display: grid; justify-items: center; background: #dce5ec; border-top: 1px solid var(--line); }
+    .viewport { position: relative; overflow: hidden; background: white; }
+    iframe { position: absolute; inset: 0 auto auto 0; border: 0; transform-origin: top left; }
+    #copy-fallback { margin-block-end: 14px; }
+    #copy-fallback textarea { display: block; width: min(100%, 420px); margin-block-start: 6px; padding: 8px; }
+    @media (min-width: 1050px) {
+      .workspace[data-controls="open"] { grid-template-columns: minmax(0, 1fr) 400px; }
+      .workspace[data-controls="open"] .controls { grid-column: 2; grid-row: 1; width: auto; justify-self: stretch; margin-inline-end: 16px; }
+      .workspace[data-controls="open"] main { grid-column: 1; grid-row: 1; }
+    }
+    @media (max-width: 760px) {
+      .toolbar { position: static; gap: 6px 16px; }
+      .controls { width: min(calc(100% - 24px), 560px); }
+    }
+    @media (pointer: coarse) {
+      .field :is(select, button), #option-editor :is(button, select) { min-height: 40px; }
+    }
+    @media (max-width: 480px) {
+      #previews { grid-template-columns: minmax(0, 1fr); }
+    }
+    #presets {
+      display: grid; gap: 6px; padding: 10px 9px 13px;
+      border-bottom: 1px solid var(--line);
+    }
+    #presets button { text-align: left; }
+    #presets button[aria-pressed="true"] { background: var(--accent); color: white; border-color: var(--accent); }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <header class="toolbar">
+    <h1 id="title">Design chooser</h1>
+    <div class="actions">
+      <div class="view-tools" role="group" aria-label="Preview tools">
+        <button id="toggle-controls" type="button" aria-label="Design controls" title="Hide design controls" aria-controls="controls" aria-expanded="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
+            <path d="m3.5 6 4.5 4.5L12.5 6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </button>
+        <select id="device" aria-label="Preview viewport">
+          <option value="1280">Desktop · 1280 px</option>
+          <option value="390">Phone · 390 px</option>
+        </select>
+        <select id="view" aria-label="Preview page or region" hidden></select>
+      </div>
+      <button id="pin" class="primary" type="button">Pin preview</button>
+      <button id="copy" type="button">Copy selection</button>
+    </div>
+  </header>
+
+  <div class="workspace" data-controls="open">
+    <aside id="controls" class="controls" aria-label="Design controls">
+      <div class="controls-header">
+        <h2>Options</h2>
+        <label class="color-labels" hidden><input id="color-labels" type="checkbox" checked> Color labels</label>
+        <button id="reset" type="button">Reset</button>
+      </div>
+      <div id="presets" role="group" aria-label="Complete homepage designs"></div>
+      <div id="fields"></div>
+    </aside>
+    <main aria-label="Preview comparison">
+      <div class="stage-header">
+        <p id="count" role="status"></p>
+        <p id="status" role="status"></p>
+      </div>
+      <label id="copy-fallback" hidden>
+        Copy this selection manually
+        <textarea readonly rows="4"></textarea>
+      </label>
+      <div id="previews"></div>
+    </main>
+  </div>
+  <div id="option-editor" popover aria-labelledby="editor-title" role="dialog"></div>
+
+  <template id="preview-card">
+    <article class="card">
+      <div class="card-header">
+        <div class="card-heading">
+          <h2></h2>
+          <div class="card-actions">
+            <a target="_blank" rel="noopener">Open preview</a>
+            <button type="button" hidden>Remove</button>
+          </div>
+        </div>
+        <p class="summary"></p>
+      </div>
+      <div class="preview-area">
+        <div class="viewport"><iframe></iframe></div>
+      </div>
+    </article>
+  </template>
+  <noscript>This chooser requires JavaScript to update its previews.</noscript>
+</body>
+</html>

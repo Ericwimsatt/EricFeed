@@ -1,0 +1,45 @@
+CHOICE_SET:
+  goal: Compare complete bright, cozy homepages for a private essay library using the same sourced article collection.
+  matrix_count: 6
+  minimum_matrix_count: 6
+  selected_count: 3
+  selected:
+    - id: explore
+      title: Explore
+      rationale: The mobile reference informs compact image-led shelves, small source marks, and bottom navigation.
+      tradeoffs: Small tiles leave little room for descriptions.
+      downstream_notes: Use ivory, an indigo accent, a compact sans, and short metadata.
+    - id: reading-room
+      title: Reading Room
+      rationale: A calm single-column reading queue suits a library visited to resume or scan.
+      tradeoffs: The reduced imagery gives the newest saves less visual prominence.
+      downstream_notes: Use sage and ink, a bookish serif, and restrained rows with saved dates and estimated times.
+    - id: sunday-edition
+      title: Sunday Edition
+      rationale: A cover feature and secondary columns give pictures and article descriptions room.
+      tradeoffs: Fewer titles fit in the first viewport.
+      downstream_notes: Use warm paper and oxblood, high-contrast serif headlines, and summaries.
+  rejected:
+    - id: calendar
+      reason: A date grid is stronger for finished reading history than it is for resuming essays.
+    - id: full-cover-grid
+      reason: Equal covers flatten priorities and depend on every essay having a good image.
+    - id: split-inbox
+      reason: The queue and detail pane are practical on desktop but compress browsing on a phone.
+  diversity_check:
+    axes:
+      - axis: layout
+        result: pass
+        evidence: Compact shelves, a ruled index, and a cover feature.
+      - axis: mood and typography
+        result: pass
+        evidence: Ivory and sans, sage and book serif, cream and high-contrast serif.
+      - axis: article detail
+        result: pass
+        evidence: Basic, byline and saved dates, and short summaries.
+  constraints_applied:
+    - Bright palettes.
+    - Continue reading, Recently added, and Surprise me in every homepage.
+    - One design takes cues from the attached Explore screen.
+  open_risks:
+    - Representative saved dates, reading states, and progress are demo data.

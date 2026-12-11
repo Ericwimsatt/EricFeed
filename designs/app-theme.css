@@ -1,0 +1,40 @@
+@font-face {
+  font-family: "DM Sans";
+  src: url("homepage/assets/dm-sans.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Instrument Serif";
+  src: url("homepage/assets/instrument-serif.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+}
+:root, .app-theme {
+  --paper: #f8f7f3;
+  --surface: #fff;
+  --ink: #282839;
+  --accent: #414a80;
+  --heading: "DM Sans", system-ui, sans-serif;
+  --body: "DM Sans", system-ui, sans-serif;
+  --line: color-mix(in srgb, var(--ink) 17%, var(--paper));
+  --muted: color-mix(in srgb, var(--ink) 75%, var(--paper));
+  --tint: color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
+
+.app-button {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; flex: none;
+  min-height: 44px; padding: 0 12px; border-radius: 9px; border: 1px solid var(--line);
+  background: var(--surface); color: var(--accent); font-size: .83rem; font-weight: 700;
+}
+.app-button:disabled { cursor: default; opacity: .58; }
+.app-button:hover:not(:disabled) { background: var(--tint); border-color: var(--accent); }
+
+.app-button[data-variant="primary"] {
+  background: var(--accent); border-color: var(--accent); color: var(--surface);
+}
+.app-button[data-variant="primary"]:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 85%, var(--ink));
+}
