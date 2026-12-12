@@ -1,0 +1,46 @@
+CHOICE_SET:
+  goal: Compare five library menu buttons whose marks communicate that they reveal a list of library actions.
+  matrix_count: 10
+  minimum_matrix_count: 10
+  selected_count: 5
+  selected:
+    - id: classic
+      title: Classic hamburger
+      rationale: Three equal bars preserve the familiar navigation symbol.
+      tradeoffs: [Depends on familiarity with the symbol.]
+    - id: list
+      title: Bulleted list
+      rationale: Bullets and rows picture the vertical list the button opens.
+      tradeoffs: [Can also suggest changing the library to list view.]
+    - id: labeled
+      title: Labeled hamburger
+      rationale: The visible Menu label makes the action explicit.
+      tradeoffs: [Uses more header width.]
+    - id: panel
+      title: Navigation panel
+      rationale: A framed set of rows suggests a navigation surface opening.
+      tradeoffs: [The frame can suggest a sidebar.]
+    - id: dropdown
+      title: Dropdown hamburger
+      rationale: The downward chevron signals that the list opens below the button.
+      tradeoffs: [The compound mark is denser in a 44 px target.]
+  rejected:
+    - id: ellipsis
+      reason: Suggests miscellaneous actions and resembles the article actions button.
+    - id: grid
+      reason: Reads as an app launcher or a library view switch.
+    - id: settings-gear
+      reason: Names only one of the menu destinations.
+    - id: standalone-chevron
+      reason: Indicates expansion without identifying the content as a menu.
+    - id: book-index
+      reason: Reads as a table of contents for the current essay.
+  diversity_check:
+    axes:
+      - axis: Primary menu cue
+        result: pass
+        evidence: Conventional bars, list rows, explicit text, panel outline, and disclosure direction.
+  constraints_applied:
+    - Use the same library heading, menu items, and surrounding content.
+    - Keep every trigger at least 44 px high and wide.
+    - Preserve the top-right placement and show the open state on activation.

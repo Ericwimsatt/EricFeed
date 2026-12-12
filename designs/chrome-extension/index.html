@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EricFeed Chrome extension · Design choices</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="prototype.js" defer></script>
+</head>
+<body>
+  <main class="shell">
+    <header class="intro">
+      <a class="wordmark" href="index.html" aria-label="EricFeed design comparison"><span class="wordmark-icon" aria-hidden="true"></span>EricFeed</a>
+      <h1>Save essays from Chrome</h1>
+      <p>Try three popup designs with the same sample pages. Saves and publication changes are simulated.</p>
+    </header>
+
+    <div class="toolbar">
+      <div class="scenarios" role="group" aria-label="Example page in Chrome">
+        <button type="button" data-scenario="subscriber" aria-pressed="true">Signed-in article</button>
+        <button type="button" data-scenario="public" aria-pressed="false">Public article</button>
+        <button type="button" data-scenario="teaser" aria-pressed="false">Subscriber preview</button>
+        <button type="button" data-scenario="issue" aria-pressed="false">Latest issue</button>
+        <button type="button" data-scenario="unclear" aria-pressed="false">Unclear publication</button>
+      </div>
+      <div class="comparison-controls">
+        <span id="active-count" aria-live="polite"></span>
+        <button type="button" id="reset" class="quiet">Reset</button>
+        <div id="pagination" role="group" aria-label="Scroll designs" hidden>
+          <button type="button" id="prev" aria-label="Previous design">‹</button>
+          <button type="button" id="next" aria-label="Next design">›</button>
+        </div>
+      </div>
+    </div>
+    <p class="current-tab"><span class="tab-icon" aria-hidden="true"></span><span id="current-tab"></span></p>
+    <div id="grid" class="grid" aria-label="Popup designs"></div>
+    <div id="restore" class="restore" hidden></div>
+    <noscript>Enable JavaScript to try the popup designs.</noscript>
+  </main>
+</body>
+</html>

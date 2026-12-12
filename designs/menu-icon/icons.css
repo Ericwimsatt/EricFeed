@@ -1,0 +1,25 @@
+.menu-mark { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.menu-glyph { position: relative; display: grid; align-content: center; justify-items: start; width: 20px; height: 20px; gap: 3.4px; }
+.menu-glyph i { position: relative; display: block; width: 14px; height: 1.6px; margin-inline-start: 3px; border-radius: 2px; background: currentColor; }
+
+[data-mark="list"] .menu-glyph i { width: 11px; margin-inline-start: 7px; }
+[data-mark="list"] .menu-glyph i::before {
+  content: ""; position: absolute; inset: 50% auto auto -5px; width: 2.5px; height: 2.5px;
+  translate: 0 -50%; border-radius: 50%; background: currentColor;
+}
+
+[data-mark="labeled"] .menu-glyph i:last-child { width: 9px; }
+
+[data-mark="panel"] .menu-glyph {
+  height: 16px; border: 1.5px solid; border-radius: 3px; gap: 2px;
+}
+[data-mark="panel"] .menu-glyph::before {
+  content: ""; position: absolute; inset: 0 auto 0 5px; border-inline-start: 1.5px solid;
+}
+[data-mark="panel"] .menu-glyph i { width: 6px; height: 1.5px; margin-inline-start: 8px; }
+
+[data-mark="dropdown"] { gap: 3px; }
+[data-mark="dropdown"] .menu-glyph { width: 16px; }
+[data-mark="dropdown"] .menu-glyph i { width: 12px; margin-inline-start: 1px; }
+.menu-caret { width: 6px; height: 6px; margin-block-start: -3px; border: solid; border-width: 0 1.5px 1.5px 0; rotate: 45deg; }
+.menu-word { font-size: .83rem; font-weight: 700; }

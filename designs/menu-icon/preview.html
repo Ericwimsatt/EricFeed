@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>EricFeed library menu preview</title>
+  <link rel="stylesheet" href="../app-theme.css">
+  <link rel="stylesheet" href="../../web/reader.css">
+  <link rel="stylesheet" href="icons.css">
+  <script defer src="options.js"></script>
+  <script defer src="settings.js"></script>
+  <script defer src="preview.js"></script>
+  <script defer src="fixture.js"></script>
+  <style>
+    .menu-toggle { width: auto; min-width: 44px; }
+    .menu-toggle:has([data-mark="labeled"]) { padding-inline: 10px; }
+    .menu-toggle[aria-expanded="true"] { background: var(--tint); border-color: var(--accent); }
+    .preview-sample { margin-block-start: 21px; }
+    .preview-sample .card h3 { margin: 0; }
+    .preview-sample .card-body { padding: 12px 14px; }
+    .preview-sample .card-body p { margin: 5px 0 0; font-size: .88rem; }
+    .preview-sample .cover { height: auto; aspect-ratio: 2; object-fit: cover; }
+    @media (max-width: 520px) {
+      .preview-sample .shelf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .preview-sample .card h3 { font-size: .98rem; }
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <header class="library-header">
+      <div class="library-heading">
+        <h1>Your library</h1>
+        <button type="button" class="app-button menu-toggle" aria-label="Library menu" aria-expanded="false" popovertarget="library-menu"></button>
+        <nav id="library-menu" class="library-menu" popover="auto" aria-label="Library menu">
+          <button type="button" popovertarget="library-menu" popovertargetaction="hide">View external essays</button>
+          <button type="button" popovertarget="library-menu" popovertargetaction="hide">Reading history</button>
+          <button type="button" popovertarget="library-menu" popovertargetaction="hide">Download library EPUB</button>
+          <button type="button" popovertarget="library-menu" popovertargetaction="hide">Run import now</button>
+          <button type="button" popovertarget="library-menu" popovertargetaction="hide">Save links and settings</button>
+          <button type="button" popovertarget="library-menu" popovertargetaction="hide">Sign out</button>
+        </nav>
+      </div>
+    </header>
+    <section class="shelf preview-sample" aria-labelledby="continue-heading">
+      <h2 id="continue-heading">Continue reading</h2>
+      <div class="shelf-grid">
+        <article class="card">
+          <img class="cover" src="../homepage/assets/ancient.jpg" alt="">
+          <div class="card-body"><h3>Ancient Green</h3><p>Robin Wall Kimmerer</p></div>
+        </article>
+        <article class="card">
+          <img class="cover" src="../homepage/assets/attention.jpg" alt="">
+          <div class="card-body"><h3>The art of attention</h3><p>Sven Birkerts</p></div>
+        </article>
+        <article class="card">
+          <img class="cover" src="../homepage/assets/wayfinding.jpg" alt="">
+          <div class="card-body"><h3>We are wayfinders</h3><p>Michael Bond</p></div>
+        </article>
+      </div>
+    </section>
+  </main>
+</body>
+</html>
