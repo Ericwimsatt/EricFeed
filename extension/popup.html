@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <link rel="stylesheet" href="app-theme.css"><link rel="stylesheet" href="popup.css">
+  <title>EricFeed Quick save</title>
+</head>
+<body>
+  <header><img src="icon.svg" width="20" height="20" alt="">EricFeed</header>
+  <form id="pair" hidden>
+    <label for="server">EricFeed address</label><input id="server" name="server" type="url" required>
+    <label for="code">Pairing code</label><input id="code" name="code" autocomplete="off" required>
+    <button type="submit" class="app-button" data-variant="primary">Pair extension</button>
+    <p>In your EricFeed library, open Save links and settings to generate a code.</p>
+  </form>
+  <main hidden>
+    <section>
+      <p id="publication"></p><h1 id="title"></h1><p id="byline"></p>
+      <button id="save" class="app-button" data-variant="primary">Load entire article</button>
+      <div id="preview" hidden>
+        <p>A full reading copy could not be verified.</p>
+        <button id="link" class="app-button" data-variant="primary">Save link only</button>
+        <button id="cancel" class="app-button">Cancel</button>
+      </div>
+    </section>
+    <section>
+      <h2>Publication</h2>
+      <p id="listing"></p>
+      <button id="list" class="app-button">Load entire publication</button>
+      <form id="alternate" hidden>
+        <label for="listing-url">Publication issue or listing URL</label>
+        <input id="listing-url" name="listing-url" type="url" required>
+        <button class="app-button">Load this listing</button>
+      </form>
+    </section>
+    <section class="library-actions">
+      <a id="library" href="#" target="_blank" rel="noreferrer">Open library</a>
+      <button id="unpair" type="button">Unpair</button>
+    </section>
+  </main>
+  <p id="status" role="status"></p>
+  <script type="module" src="popup.mjs"></script>
+</body>
+</html>

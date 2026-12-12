@@ -1,0 +1,10 @@
+node_modules/
+dist/
+dist-extension/
+.ericfeed/
+.cf/
+.env*
+.dev.vars*
+__pycache__/
+
+.cloudflare/

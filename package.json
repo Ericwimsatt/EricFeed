@@ -1,0 +1,30 @@
+{
+  "name": "ericfeed",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.22.2"
+  },
+  "scripts": {
+    "build": "vite build && node scripts/build-extension.mjs",
+    "start": "node scripts/local-server.mjs",
+    "seed": "node scripts/seed-pilot.mjs",
+    "test": "node --test tests/*.test.* && python3 -m unittest discover -s tests",
+    "build:cloud": "ERICFEED_CLOUD_BUILD=1 cf build"
+  },
+  "dependencies": {
+    "fast-xml-parser": "^5.3.0",
+    "fflate": "^0.8.2",
+    "linkedom": "^0.18.12",
+    "octane": "0.34.0",
+    "sanitize-html": "^2.17.0"
+  },
+  "devDependencies": {
+    "@cloudflare/vite-plugin": "^2.0.3",
+    "@octanejs/vite-plugin": "0.8.2",
+    "@tsrx/oxc": "0.24.0",
+    "cf": "1.1.0",
+    "vite": "^8.0.16"
+  }
+}
