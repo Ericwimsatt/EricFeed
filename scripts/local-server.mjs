@@ -5,6 +5,7 @@ import { Readable } from 'node:stream';
 import { resolve, extname, sep } from 'node:path';
 import worker from '../src/server/worker.mjs';
 import { initProfile, localStorage } from './local-storage.mjs';
+import { requestFromNode, sendResponse } from './http.mjs';
 
 const root = resolve('dist');
 const env = localStorage(process.env.ERICFEED_DATA);
@@ -35,18 +36,12 @@ createServer(async (incoming, outgoing) => {
       outgoing.writeHead(403).end();
       return;
     }
-    const request = new Request(origin + incoming.url, {
-      method: incoming.method, headers: incoming.headers,
-      ...(incoming.method !== 'GET' && incoming.method !== 'HEAD' ? { body: Readable.toWeb(incoming), duplex: 'half' } : {}),
-    });
+    const request = requestFromNode(origin, incoming);
     const response = await worker.fetch(request, env, { waitUntil: work => work.catch(console.error) });
-    outgoing.statusCode = response.status;
-    for (const [name, value] of response.headers) if (name !== 'set-cookie') outgoing.setHeader(name, value);
-    if (response.headers.has('set-cookie')) outgoing.setHeader('Set-Cookie', response.headers.getSetCookie());
-    if (response.body) Readable.fromWeb(response.body).pipe(outgoing);
-    else outgoing.end();
+    await sendResponse(response, outgoing);
   } catch (error) {
     console.error(error.message);
-    outgoing.writeHead(500).end();
+    if (outgoing.headersSent || outgoing.destroyed) outgoing.destroy();
+    else outgoing.writeHead(500).end();
   }
 }).listen(port, '127.0.0.1', () => console.log('EricFeed at ' + origin));

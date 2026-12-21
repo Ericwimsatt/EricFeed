@@ -2,6 +2,20 @@
 
 EricFeed stores private reading copies, builds a single EPUB, and tracks reading position online and offline. The web app uses Octane and the saved Shelves design tokens. The Manifest V3 extension uses the same capture function and tokens.
 
+## UI development
+
+Run `npm ci` once, then `npm run dev`. Open [the dev client](http://127.0.0.1:5173/) and choose **Open local library**. Vite picks up changes under `web/` and in the shared theme without a build step. This mode supports imports, favorites, and progress writes in its own SQLite library at `.ericfeed/ui-dev/`. To develop against the existing local library, start with `ERICFEED_DATA=.ericfeed npm run dev`.
+
+To preview the UI with live data, sign in to [the hosted library](https://feeder.gingernet.net/) and copy the value of the `reader_session` cookie from Chrome DevTools under **Application → Cookies → https://feeder.gingernet.net**. In a private local zsh terminal, run the following and paste the value when prompted:
+
+```zsh
+read -rs 'ericfeed_session?Production reader_session: '
+ERICFEED_PRODUCTION_SESSION="$ericfeed_session" npm run dev:production
+unset ericfeed_session
+```
+
+Open [the dev client with production data](http://127.0.0.1:5174/). It reads the live library, reading copies, images, and import status. Favorites, progress sync, imports, and sign-out are blocked in this mode. Use the local mode to exercise those flows. The production session value is a credential. Keep it in the terminal prompt and stop the dev server when finished. If the session expires, sign in to the hosted library again and restart with the new value.
+
 ## Local library
 
 Run `npm ci`, then `npm run build` and `npm start`. Open [the local library](http://127.0.0.1:4173/) and choose **Open local library**. The loopback server stores the SQLite library and reading packages under `.ericfeed/`. The repo excludes those private files.

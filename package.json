@@ -7,6 +7,8 @@
     "node": ">=22.22.2"
   },
   "scripts": {
+    "dev": "vite",
+    "dev:production": "vite --mode production-api",
     "build": "vite build && node scripts/build-extension.mjs",
     "start": "node scripts/local-server.mjs",
     "seed": "node scripts/seed-pilot.mjs",
