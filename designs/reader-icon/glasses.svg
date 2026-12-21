@@ -1,0 +1,126 @@
+<?xml version="1.0" encoding="UTF-8" standalone="no"?>
+<svg
+   width="512"
+   height="512"
+   viewBox="0 0 256 256"
+   version="1.1"
+   id="svg5"
+   sodipodi:docname="icon.svg"
+   inkscape:version="1.4.2 (ebf0e940, 2025-05-08)"
+   xmlns:inkscape="http://www.inkscape.org/namespaces/inkscape"
+   xmlns:sodipodi="http://sodipodi.sourceforge.net/DTD/sodipodi-0.dtd"
+   xmlns="http://www.w3.org/2000/svg"
+   xmlns:svg="http://www.w3.org/2000/svg">
+  <defs
+     id="defs5" />
+  <sodipodi:namedview
+     id="namedview5"
+     pagecolor="#ffffff"
+     bordercolor="#000000"
+     borderopacity="0.25"
+     inkscape:showpageshadow="2"
+     inkscape:pageopacity="0.0"
+     inkscape:pagecheckerboard="0"
+     inkscape:deskcolor="#d1d1d1"
+     inkscape:zoom="0.95660895"
+     inkscape:cx="255.59033"
+     inkscape:cy="285.90575"
+     inkscape:window-width="1440"
+     inkscape:window-height="916"
+     inkscape:window-x="74"
+     inkscape:window-y="38"
+     inkscape:window-maximized="1"
+     inkscape:current-layer="g2" />
+  <title
+     id="title1">Gingernet Reader — Reading glasses</title>
+  <rect
+     width="256"
+     height="256"
+     rx="57"
+     fill="#060608"
+     id="rect1" />
+  <g
+     inkscape:groupmode="layer"
+     inkscape:label="Hair"
+     fill="#f97508"
+     transform="translate(23 -1) scale(1 .84) matrix(1.2056257 0 0 1.1967132 -22.524537 3.1792883)"
+     id="g1">
+    <path
+       d="m 145.55285,15.142492 c -6.60765,0.102425 -14.19546,0.492779 -22.8285,1.876689 C 80.745943,23.748485 33.048037,58.796359 25.949651,60.522751 12.017328,64 22.291601,88 22.291601,107 c 0.761057,6.66667 3.044229,8 6.849515,4 6.849516,-7 3.424758,-30 3.230689,-47.85 46.666563,-6.440513 84.252215,-10.9434 110.095385,-9.302692 13.33983,0.846907 23.63937,2.1174 30.60422,3.176034 0.0851,0.01294 0.14048,0.0234 0.2246,0.03627 -0.18123,1.123016 -0.003,4.824329 0.12331,6.696893 C 175.26412,84 169.55618,104 179.83046,112 c 7.9911,5 12.55745,-35 12.55745,-43 0,-8 -2.37163,-12.472819 -7.1149,-13.418457 4.47459,-10.278626 13.61743,-41.265829 -39.72016,-40.439051 z"
+       id="path1"
+       style="stroke-width:1.06845"
+       sodipodi:nodetypes="ssccccsscccscs" />
+  </g>
+  <g
+     inkscape:groupmode="layer"
+     inkscape:label="Spectacles"
+     fill="none"
+     stroke="#fff4d9"
+     stroke-width="9"
+     stroke-linecap="round"
+     id="g2">
+    <path
+       id="temples"
+       d="M 42.063963,90.781822 24.185206,64.057895 C 16.56339,60.202491 12.925732,63.894881 12.078865,79.316502 m 202.458515,7.806563 17.72609,-23.065171 c 7.62181,-3.855404 11.85615,1.405026 12.70303,12.64521"
+       style="stroke-width:10.9853;stroke-dasharray:none"
+       sodipodi:nodetypes="cccccc" />
+    <path
+       id="bridge"
+       stroke-linecap="butt"
+       d="m 113.10987,88.781814 c 11.6791,-9.221348 18.99098,-9.532008 28.17922,0"
+       sodipodi:nodetypes="cc"
+       inkscape:transform-center-x="-1.1621448"
+       inkscape:transform-center-y="2.7728974"
+       style="stroke-width:10.557" />
+    <ellipse
+       cx="174.97757"
+       cy="-94.522682"
+       rx="37.310913"
+       ry="31.512781"
+       id="ellipse2"
+       style="stroke-width:11.2387"
+       transform="scale(1,-1)" />
+    <ellipse
+       cx="79.416817"
+       cy="94.060234"
+       rx="37.310913"
+       ry="31.512781"
+       id="ellipse2-5"
+       style="stroke-width:11.2387" />
+  </g>
+  <g
+     inkscape:groupmode="layer"
+     inkscape:label="Moustache"
+     fill="#f97508"
+     transform="translate(24 1)"
+     id="g3">
+    <path
+       d="m 220.19342,123.19151 c -49.45718,21.18666 -108.72331,6.36462 -118.43075,6.36462 l 0.008,0.19523 c -11.901245,0.70944 -69.263772,14.21198 -117.450187,-6.43031 33.409691,54.29797 117.783857,24.47774 117.783857,24.47774 l 0.30598,-0.12896 c 0,0 84.37418,29.81964 117.78387,-24.47832 z"
+       id="path2"
+       style="stroke-width:1.06845" />
+  </g>
+  <g
+     inkscape:groupmode="layer"
+     inkscape:label="Book"
+     transform="translate(0 5)"
+     id="g4">
+    <path
+       fill="#fff4d9"
+       d="M38 155Q83 153 124 175V231Q84 211 38 212Z M218 155Q173 153 132 175V231Q172 211 218 212Z"
+       id="path3" />
+    <path
+       fill="#f97508"
+       d="M23 166V226Q65 222 103 232Q73 217 31 218V166Z M233 166V226Q191 222 153 232Q183 217 225 218V166Z"
+       id="path4" />
+  </g>
+  <g
+     inkscape:groupmode="layer"
+     inkscape:label="Ribbon"
+     transform="translate(0 5)"
+     id="g5">
+    <path
+       fill="#f97508"
+       d="M175 159Q183 157 192 156V193L183 186L175 193Z"
+       id="path5" />
+  </g>
+</svg>

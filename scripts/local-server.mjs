@@ -10,7 +10,7 @@ const root = resolve('dist');
 const env = localStorage(process.env.ERICFEED_DATA);
 const types = {
   '.html': 'text/html; charset=UTF-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2',
-  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml',
+  '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png',
 };
 env.LOCAL_ONLY = true;
 env.ASSETS = {
