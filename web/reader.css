@@ -119,13 +119,13 @@ select { min-width: 148px; min-height: 42px; }
 .compact-shelf-cards .card-meta { min-block-size: 0; }
 .compact-shelf-cards .card-meta:not(:has(p, time)) { display: none; }
 .reader-main { max-width: none; padding-inline: 0; }
+.reader { position: relative; }
 .reader-measure { width: min(720px, calc(100% - 40px)); margin-inline: auto; }
-.reader-head { position: relative; overflow-wrap: anywhere; }
+.reader-head { display: flex; flex-direction: column; overflow-wrap: anywhere; }
 .reader-controls { position: absolute; z-index: 1; inset: 16px 16px auto; display: flex; align-items: center; justify-content: space-between; }
 .reader-icon { width: 44px; padding: 0; border-radius: 50%; }
 .reader-cover img { display: block; }
-.reader-title { margin-block: 0 .35em; padding-top: 84px; text-align: center; }
-.reader-heading .publication { text-align: left; }
+.reader-title { order: -1; margin-block: 0 .35em; padding-top: 84px; text-align: center; }
 .reader-byline { display: flex; flex-wrap: wrap; align-items: baseline; gap: .2em .5em; margin: .75em 0 0; }
 .reader-cover[data-layout="narrow"] { padding-top: 76px; }
 .reader-cover[data-layout="narrow"] img {
@@ -134,52 +134,56 @@ select { min-width: 148px; min-height: 42px; }
   max-height: 35svh;
   margin-inline: auto;
 }
-.reader-cover[data-layout="narrow"] ~ .reader-title { padding-top: 24px; }
-.reader-head:has(.reader-cover[data-layout="wide"]) {
-  --reader-cover-height: clamp(21rem, 42vw, 32rem);
-  --reader-cover-fade: calc(var(--reader-cover-height) * .14);
-  --reader-cover-text-inset: 8px;
-  --reader-cover-shade: #13131b;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  background: var(--reader-cover-shade);
-  color: #fff;
+.reader-cover[data-layout="narrow"] + .reader-sheet .reader-title { padding-top: 24px; }
+.reader:has(> .reader-cover[data-layout="wide"]) {
+  --reader-photo-gutter: clamp(24px, 5.55vw, 80px);
+  --reader-sheet-gutter: calc(var(--reader-photo-gutter) + 12px);
+  --reader-overlap: clamp(48px, 10.4vw, 150px);
 }
-.reader-cover[data-layout="wide"], .reader-cover[data-layout="wide"] ~ .reader-title { grid-area: 1 / 1; }
-.reader-cover[data-layout="wide"] { position: relative; min-height: var(--reader-cover-height); }
-.reader-cover[data-layout="wide"] img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
-.reader-cover[data-layout="wide"]::after {
-  content: "";
-  position: absolute;
-  inset: auto 0 0;
-  height: var(--reader-cover-fade);
-  background: linear-gradient(to bottom, transparent, var(--reader-cover-shade));
-}
-.reader-cover[data-layout="wide"] ~ .reader-title {
+.reader:has(> .reader-cover[data-layout="wide"]) .reader-controls {
   position: relative;
-  align-self: center;
-  margin-block: 76px;
+  inset: auto;
+  padding: 10px max(16px, var(--reader-photo-gutter));
+}
+.reader-cover[data-layout="wide"] {
+  width: min(1280px, calc(100% - 2 * var(--reader-photo-gutter)));
+  height: clamp(20rem, 34vw, 30.625rem);
+  margin-inline: auto;
+}
+.reader-cover[data-layout="wide"] img { width: 100%; height: 100%; object-fit: cover; }
+.reader-cover[data-layout="wide"] + .reader-sheet {
+  position: relative;
+  width: min(800px, calc(100% - 2 * var(--reader-sheet-gutter)));
+  margin: calc(-1 * var(--reader-overlap)) auto 0;
+  padding: clamp(26px, 3vw, 44px) clamp(20px, 5vw, 72px) 12px;
+  background: var(--surface);
+  box-shadow: 0 10px 30px rgb(31 36 29 / .13);
+}
+.reader-cover[data-layout="wide"] + .reader-sheet .reader-measure { width: 100%; }
+.reader-cover[data-layout="wide"] + .reader-sheet .reader-title {
+  order: 0;
   padding: 0;
-  text-shadow: 0 1px 3px #000, 0 2px 14px rgb(0 0 0 / .8);
+  margin: .24em 0 0;
+  font-family: Georgia, serif;
+  font-size: clamp(2rem, 4.2vw, 2.625rem);
 }
-.reader-cover[data-layout="wide"] ~ .reader-heading {
-  grid-area: 2 / 1;
-  position: relative;
-  margin-top: calc(-1 * var(--reader-cover-fade));
-  padding-block: var(--reader-cover-text-inset) 24px;
+.reader-cover[data-layout="wide"] + .reader-sheet :is(.publication, .reader-byline) {
+  justify-content: center;
+  text-align: center;
 }
-.reader-cover[data-layout="wide"] ~ .reader-heading :is(.publication, .reader-byline) {
-  line-height: 1.2;
-  text-shadow: 0 1px 2px var(--reader-cover-shade), 0 0 6px var(--reader-cover-shade);
+.reader-cover[data-layout="wide"] + .reader-sheet .reader-head {
+  padding-bottom: clamp(20px, 3vw, 32px);
+  border-bottom: 1px solid var(--line);
 }
-.reader-cover[data-layout="wide"] ~ .reader-heading .reader-byline { margin-top: .125em; }
-.reader-cover[data-layout="wide"] ~ .reader-heading :is(.publication, .reader-byline, .reader-intro, .reader-intro a) { color: inherit; }
+.reader-cover[data-layout="wide"] + .reader-sheet .reader-byline { font-size: .9rem; }
+.reader-cover[data-layout="wide"] + .reader-sheet .reader-intro:not(:empty) { margin-top: 22px; }
+.reader-cover[data-layout="wide"] + .reader-sheet .reading-copy:not(:empty) { border-top: 0; }
+.reader-intro:not(:empty) + .reading-copy:not(:empty) { margin-top: 0; }
 .reader-intro, .reading-copy { font: 1.15rem / 1.7 Georgia, serif; overflow-wrap: anywhere; }
-.reader-intro p { color: inherit; margin: .9em 0 0; }
-.reader-intro a:focus-visible { outline-color: currentColor; }
+.reader-intro p { color: var(--ink); margin: 0; }
 .reader-content { display: flow-root; }
-.reading-copy:not(:empty) { margin-top: 22px; }
-.reader-head:not(:has(.reader-cover[data-layout="wide"])) + .reader-content .reading-copy:not(:empty) {
+.reading-copy:not(:empty) {
+  margin-top: 22px;
   border-top: 1px solid var(--line);
 }
 .reading-copy p { color: var(--ink); }
@@ -198,6 +202,11 @@ select { min-width: 148px; min-height: 42px; }
   .menu-toggle { min-width: 56px; }
 }
 @media (max-width: 600px) {
+  .reader:has(> .reader-cover[data-layout="wide"]) {
+    --reader-photo-gutter: 0px;
+    --reader-overlap: 34px;
+  }
+  .reader-cover[data-layout="wide"] { height: clamp(13rem, 65vw, 18rem); }
   .shelf-grid { --card-publication-lines: 2; }
   #continue-reading-essays .shelf-grid {
     grid-template-columns: repeat(auto-fill, min(100%, clamp(7.875rem, calc((100% - 16px) * .4), 9.75rem)));

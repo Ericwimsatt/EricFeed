@@ -176,44 +176,42 @@ function Reader({ item, profile, offline, backDestination, backLabel, saved, dow
     } catch (error) { setStatus('Download failed. ' + (error as Error).message); }
   };
   <section class="reader">
-    <header class="reader-head">
-      <div class="reader-cover" id="reader-cover" aria-hidden="true"></div>
-      <nav class="reader-controls" aria-label="Reader navigation">
-        <a class="app-button reader-icon" href={backDestination} aria-label={backLabel}>
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4m5-5-5 5 5 5" /></svg>
-        </a>
-        @if (!offline) {
-          <>
-            <HamburgerMenuButton label="Article actions" target="reader-menu" />
-            <div id="reader-menu" class="reader-menu" popover="auto">
-              <a href={item.url} target="_blank" rel="noreferrer" onClick={closeMenu}>Open original</a>
-              @if (item.version) { <button type="button" onClick={download}>Save to this device</button> }
-            </div>
-          </>
-        }
-      </nav>
-      <h1 class="reader-title reader-measure">{item.title}</h1>
-      <div class="reader-heading">
-        <div class="reader-measure">
-          <Publication name={item.publication} platform={item.platform} />
-          @if (item.byline || item.published_on) {
-            <p class="reader-byline">
-              @if (item.byline) { <span>{item.byline}</span> }
-              @if (item.byline && item.published_on) { <span aria-hidden="true">·</span> }
-              @if (item.published_on) { <PublicationDate date={item.published_on} /> }
-            </p>
-          }
-          <div class="reader-intro" id="reader-intro"></div>
-        </div>
-      </div>
-    </header>
-    <div class="reader-measure reader-content">
-      @if (offline) { <p>Offline</p> }
-      <p class="reader-status" role="status">{status}</p>
-      <article class="reading-copy" id="reading-copy"></article>
-      @if (ready) {
-        <div class="reader-end"><a class="app-button" href="/">Return to library</a></div>
+    <nav class="reader-controls" aria-label="Reader navigation">
+      <a class="app-button reader-icon" href={backDestination} aria-label={backLabel}>
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4m5-5-5 5 5 5" /></svg>
+      </a>
+      @if (!offline) {
+        <>
+          <HamburgerMenuButton label="Article actions" target="reader-menu" />
+          <div id="reader-menu" class="reader-menu" popover="auto">
+            <a href={item.url} target="_blank" rel="noreferrer" onClick={closeMenu}>Open original</a>
+            @if (item.version) { <button type="button" onClick={download}>Save to this device</button> }
+          </div>
+        </>
       }
+    </nav>
+    <div class="reader-cover" id="reader-cover" aria-hidden="true"></div>
+    <div class="reader-sheet">
+      <header class="reader-head reader-measure">
+        <Publication name={item.publication} platform={item.platform} />
+        <h1 class="reader-title">{item.title}</h1>
+        @if (item.byline || item.published_on) {
+          <p class="reader-byline">
+            @if (item.byline) { <span>{item.byline}</span> }
+            @if (item.byline && item.published_on) { <span aria-hidden="true">·</span> }
+            @if (item.published_on) { <PublicationDate date={item.published_on} /> }
+          </p>
+        }
+      </header>
+      <div class="reader-measure reader-content">
+        @if (offline) { <p>Offline</p> }
+        <p class="reader-status" role="status">{status}</p>
+        <div class="reader-intro" id="reader-intro"></div>
+        <article class="reading-copy" id="reading-copy"></article>
+        @if (ready) {
+          <div class="reader-end"><a class="app-button" href="/">Return to library</a></div>
+        }
+      </div>
     </div>
   </section>
 }
