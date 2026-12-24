@@ -33,7 +33,7 @@ window.homepagePresets = {
 };
 
 window.chooserConfig = {
-  title: 'EricFeed homepage',
+  title: 'feeder homepage',
   preview: 'shelves.html',
   groups: [
     {
@@ -50,7 +50,7 @@ window.chooserConfig = {
     },
     ...collectionOptions,
     {
-      id: 'header', label: 'EricFeed header', default: 'show', section: 'Appearance',
+      id: 'header', label: 'feeder header', default: 'show', section: 'Appearance',
       options: [{ id: 'show', label: 'Show' }, { id: 'hide', label: 'Hide' }],
     },
     {

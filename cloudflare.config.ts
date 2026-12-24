@@ -6,9 +6,10 @@ export default defineConfig({
     entrypoint: './src/server/worker.mjs',
     compatibilityDate: '2026-12-11',
     compatibilityFlags: ['nodejs_compat'],
+    domains: ['feeder.gingernet.net'],
     workersDev: true,
     previewUrls: false,
-    assets: { runWorkerFirst: ['/api/*', '/auth/*'] },
+    assets: { runWorkerFirst: ['/api/*'] },
     observability: { enabled: true, redactQueryString: true, traces: { enabled: true, headSamplingRate: 0.1 } },
     env: {
       ASSETS: bindings.assets(),

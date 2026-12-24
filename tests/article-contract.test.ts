@@ -41,7 +41,7 @@ test("rejects invalid metadata and URLs", () => {
 });
 
 test("gives each capture its own object prefix and rejects path traversal", () => {
-  assert.equal(readingCopyPrefix("reader", "essay", "capture-1"), "profiles/reader/articles/essay/captures/capture-1/");
-  assert.notEqual(readingCopyPrefix("reader", "essay", "capture-1"), readingCopyPrefix("reader", "essay", "capture-2"));
-  assert.throws(() => readingCopyPrefix("reader", "essay", "../capture-2"), /identifier/);
+  assert.equal(readingCopyPrefix("essay", "capture-1"), "articles/essay/captures/capture-1/");
+  assert.notEqual(readingCopyPrefix("essay", "capture-1"), readingCopyPrefix("essay", "capture-2"));
+  assert.throws(() => readingCopyPrefix("essay", "../capture-2"), /identifier/);
 });

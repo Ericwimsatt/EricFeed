@@ -1,4 +1,4 @@
-# EricFeed homepage study
+# feeder homepage study
 
 Open `index.html` in a browser. Choose a complete design, use **Pin preview** to compare it with the next one, and switch between desktop and phone. The chevron hides or restores the design controls. Open a preview in its own tab to see the full page at the browser’s width. Use **Copy selection** to share a combination. Pinned previews can be removed with their **Remove** buttons.
 
@@ -12,7 +12,7 @@ The Recently added preview shows two rows, with two columns on phones, three on 
 
 Set each collection independently to Carousel, Detailed grid, or Cover grid. Layout default uses the selected homepage’s original section treatment. Detailed grids show two rows and cover grids show one row until expanded. The arrow opens all items in a full-width view. Use **Back to homepage** or Escape to close it. For Publications, selecting a source filters Recently added.
 
-The appearance controls include Hide for the EricFeed masthead, Plain white and Soft linen with shadows palettes, Solid color, Gentle gradient, and Apple tree backgrounds, and Atkinson Hyperlegible for both headings and body. The font is bundled with its [SIL Open Font License](assets/Atkinson-OFL.txt). The apple tree is cropped from Thomas Fogarty’s crayon drawing in *Great Possessions* (1917), retinted and set on a transparent background. [Public-domain book scan](https://commons.wikimedia.org/wiki/File:Great_possessions,_a_new_series_of_adventures_(IA_greatpossessions00grayiala).pdf)
+The appearance controls include Hide for the feeder masthead, Plain white and Soft linen with shadows palettes, Solid color, Gentle gradient, and Apple tree backgrounds, and Atkinson Hyperlegible for both headings and body. The font is bundled with its [SIL Open Font License](assets/Atkinson-OFL.txt). The apple tree is cropped from Thomas Fogarty’s crayon drawing in *Great Possessions* (1917), retinted and set on a transparent background. [Public-domain book scan](https://commons.wikimedia.org/wiki/File:Great_possessions,_a_new_series_of_adventures_(IA_greatpossessions00grayiala).pdf)
 
 ## Sample essays and imagery
 

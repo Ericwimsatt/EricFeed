@@ -1,5 +1,5 @@
 window.chooserConfig = {
-  title: 'EricFeed menu icon chooser',
+  title: 'feeder menu icon chooser',
   preview: 'preview.html',
   groups: [{
     id: 'menu-icon',

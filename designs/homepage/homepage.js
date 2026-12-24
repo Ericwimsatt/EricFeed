@@ -41,7 +41,7 @@ document.querySelector('#homepage').innerHTML = `
 <div id="top"></div>
 <header class="masthead">
   <div class="masthead-inner">
-    <a class="brand" href="#top">${icon('book')}<span>EricFeed</span></a>
+    <a class="brand" href="#top">${icon('book')}<span>feeder</span></a>
     <nav aria-label="Homepage sections" class="navigation">
       <a href="#top" aria-current="page">${icon('home')}<span>Home</span></a>
       <a href="#recent">${icon('shelf')}<span>Recently added</span></a>
@@ -75,7 +75,7 @@ document.querySelector('#homepage').innerHTML = `
     })}
   </div>
 </main>
-<footer class="page-footer"><a href="#top">EricFeed</a><a href="#main">Back to top ↑</a></footer>`;
+<footer class="page-footer"><a href="#top">feeder</a><a href="#main">Back to top ↑</a></footer>`;
 
 const recentList = document.querySelector('.recent-list');
 const sourceButtons = [...document.querySelectorAll('.publication-button')];

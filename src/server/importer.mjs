@@ -44,7 +44,7 @@ function inspectHTML(markup, url, mode) {
   return inspectPage(mode, { document, location: new URL(url) });
 }
 
-export async function importArticle(env, profile, item, { origin = 'manual', allowFetch = true } = {}) {
+export async function importArticle(env, item, { origin = 'manual', allowFetch = true } = {}) {
   const pageUrl = cleanUrl(item.url);
   const site = new URL(pageUrl);
   const source = item.publication ?? sources.find(entry => new URL(entry.url).hostname === site.hostname);
@@ -67,7 +67,9 @@ export async function importArticle(env, profile, item, { origin = 'manual', all
       if (extracted.article.title && extracted.stats.words >= 90) {
         capture = { ...capture, article: { ...article, ...extracted.article, publication: article.publication ?? extracted.article.publication } };
       }
-      const validated = source && ['ny', 'harper', 'time', 'scholar', 'yale'].includes(source.id);
+      const espnStory = /^https:\/\/(?:www\.)?espn\.com\/[^?#]*\/story\/_\/id\/\d+(?:[/?#]|$)/;
+      const validated = (source && ['ny', 'harper', 'time', 'scholar', 'yale'].includes(source.id))
+        || (espnStory.test(pageUrl) && espnStory.test(page.url));
       if (extracted.content && validated && !isArchive(pageUrl)) {
         capture.content = extracted.content;
         evidence = 'validated_full_text_source';
@@ -77,7 +79,7 @@ export async function importArticle(env, profile, item, { origin = 'manual', all
       reason = /^http_/.test(error.message) ? error.message : 'publisher_unavailable';
     }
   }
-  const result = await saveCapture(env, profile, capture, {
+  const result = await saveCapture(env, capture, {
     origin, reason, evidence, method: isArchive(pageUrl) ? 'archive_snapshot' : 'publisher_page',
   });
   console.log(JSON.stringify({ event: 'capture', source: source?.id, articleId: result.articleId, path: isArchive(pageUrl) ? 'archive_snapshot' : 'publisher_page',
@@ -85,21 +87,21 @@ export async function importArticle(env, profile, item, { origin = 'manual', all
   return result;
 }
 
-export async function startImport(env, profile, ctx) {
+export async function startImport(env, ctx) {
   const now = Date.now();
-  const disabled = await prepare(env, 'SELECT source_id FROM feed_sources WHERE profile_id=? AND enabled=0', profile).all();
+  const disabled = await prepare(env, 'SELECT source_id FROM feed_sources WHERE enabled=0').all();
   const selected = sources.filter(source => !disabled.results.some(row => row.source_id === source.id));
-  await prepare(env, "UPDATE import_runs SET finished_at=?,errors='[\"Previous run expired\"]' WHERE profile_id=? AND finished_at IS NULL AND created_at<?",
-    now, profile, now - 30 * 60_000).run();
+  await prepare(env, "UPDATE import_runs SET finished_at=?,errors='[\"Previous run expired\"]' WHERE finished_at IS NULL AND created_at<?",
+    now, now - 30 * 60_000).run();
   const id = crypto.randomUUID();
-  await prepare(env, 'INSERT OR IGNORE INTO import_runs(id,profile_id,created_at,sources) VALUES (?,?,?,?)',
-    id, profile, now, selected.length).run();
-  const row = await prepare(env, 'SELECT id FROM import_runs WHERE profile_id=? AND (id=? OR finished_at IS NULL)', profile, id).first();
-  if (row.id === id) ctx.waitUntil(runImport(env, profile, id, selected));
+  await prepare(env, 'INSERT OR IGNORE INTO import_runs(id,created_at,sources) VALUES (?,?,?)',
+    id, now, selected.length).run();
+  const row = await prepare(env, 'SELECT id FROM import_runs WHERE id=? OR finished_at IS NULL', id).first();
+  if (row.id === id) ctx.waitUntil(runImport(env, id, selected));
   return row.id;
 }
 
-async function runImport(env, profile, id, selected) {
+async function runImport(env, id, selected) {
   const candidates = new Map();
   const errors = [];
   const update = (changes, ...args) => prepare(env, 'UPDATE import_runs SET ' + changes + ' WHERE id=?', ...args, id).run();
@@ -126,9 +128,9 @@ async function runImport(env, profile, id, selected) {
     for (const item of candidates.values()) {
       try {
         const known = await prepare(env, `SELECT status.reading_status FROM article_urls JOIN library_article_status AS status
-          USING(profile_id,article_id) WHERE article_urls.profile_id=? AND url=?`, profile, item.url).first();
+          USING(article_id) WHERE url=?`, item.url).first();
         const result = known?.reading_status === 'ready_to_download' ? { status: known.reading_status }
-          : await importArticle(env, profile, item, { origin: 'automatic' });
+          : await importArticle(env, item, { origin: 'automatic' });
         await update(result.status === 'ready_to_download' ? 'processed=processed+1,ready=ready+1' : 'processed=processed+1,needs_capture=needs_capture+1');
       } catch {
         errors.push(item.publication.name + ' · capture failed');

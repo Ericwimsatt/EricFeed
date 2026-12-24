@@ -2,11 +2,10 @@ import { readFile } from 'node:fs/promises';
 import { resolve, basename } from 'node:path';
 import { parseHTML } from 'linkedom';
 import { saveCapture } from '../src/server/library.mjs';
-import { initProfile, localStorage } from './local-storage.mjs';
+import { localStorage } from './local-storage.mjs';
 
 const directory = resolve(process.argv[2] ?? '/tmp/ericfeed-nightly');
 const env = localStorage(process.env.ERICFEED_DATA);
-await initProfile(env);
 const publications = {
   atlantic: ['The Atlantic', 'https://www.theatlantic.com'],
   ft: ['FT Alphaville', 'https://www.ft.com'],
@@ -40,7 +39,7 @@ for (const line of (await readFile(resolve(directory, 'candidates.tsv'), 'utf8')
       coverUrl: new URL(document.querySelector('img').getAttribute('src'), websiteUrl).href,
     };
   }
-  const result = await saveCapture(env, 'owner', capture, {
+  const result = await saveCapture(env, capture, {
     origin: 'automatic', method: 'publisher_page',
     ...(prepared ? { evidence: 'publisher_match' } : { reason: key === 'trend' ? 'publisher_preview' : 'publisher_blocked' }),
     async loadImage(url) {

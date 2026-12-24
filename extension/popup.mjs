@@ -1,7 +1,10 @@
 import { inspectPage } from './capture-page.mjs';
 
 const $ = selector => document.querySelector(selector);
-let connection = (await chrome.storage.local.get('connection')).connection;
+const params = new URLSearchParams(location.search);
+const publicationJob = params.get('publication');
+const libraryOrigin = 'https://feeder.gingernet.net';
+await chrome.storage.local.remove(['connection', 'libraryOrigin']);
 let tab;
 let capture;
 const status = message => { $('#status').textContent = message; };
@@ -10,137 +13,209 @@ const local = host => host === '127.0.0.1' || host === 'localhost';
 function serviceLocation(value) {
   const url = new URL(value);
   if (url.username || url.password || (url.protocol !== 'https:' && !(url.protocol === 'http:' && local(url.hostname)))) {
-    throw new Error('Enter an HTTPS EricFeed address or a local development address.');
+    throw new Error('Enter an HTTPS publication URL.');
   }
   return url;
 }
 
-async function api(path, value, target = connection) {
-  const result = await fetch(target.origin + '/api/' + path, {
-    method: 'POST', headers: {
+async function api(path, value) {
+  const result = await fetch(libraryOrigin + '/api/' + path, {
+    method: 'POST', credentials: 'omit', redirect: 'error', headers: {
       'Content-Type': 'application/json',
-      ...(target.token ? { Authorization: 'Bearer ' + target.token } : {}),
     },
     body: JSON.stringify(value), signal: AbortSignal.timeout(90_000),
+  }).catch(error => {
+    if (!(error instanceof TypeError) && error.name !== 'TimeoutError') throw error;
+    throw new Error('Could not reach the feeder library.');
   });
   const response = await result.json();
-  if (!result.ok) throw new Error(response.error ?? 'EricFeed could not complete the request.');
+  if (!result.ok) throw new Error(response.error ?? 'feeder could not complete the request.');
   return response;
 }
 
-const permission = url => chrome.permissions.request({ origins: [url.protocol + '//' + url.hostname + '/*'] });
+const hostAccess = url => ({ origins: [url.protocol + '//' + url.hostname + '/*'] });
+const permission = url => chrome.permissions.request(hostAccess(url));
 async function inspect(tabId, mode) {
   const results = await chrome.scripting.executeScript({ target: { tabId }, func: inspectPage, args: [mode] });
   if (!results[0]?.result) throw new Error('Could not read this browser tab.');
   return results[0].result;
 }
 async function setup() {
-  $('#pair').hidden = Boolean(connection);
-  $('main').hidden = !connection;
-  if (!connection) {
-    $('#server').value ||= 'http://127.0.0.1:4173';
-    return;
-  }
-  $('#library').href = connection.origin;
-  $('#save').disabled = true;
-  $('#list').disabled = true;
   try {
     [tab] = await chrome.tabs.query({ active: true, currentWindow: true, lastFocusedWindow: true });
     capture = await inspect(tab.id, 'article');
     $('#title').textContent = capture.article.title;
     $('#publication').textContent = capture.article.publication.name;
-    $('#byline').textContent = capture.article.authors?.join(', ') ?? '';
-    $('#listing').textContent = capture.listing ? new URL(capture.listing).hostname + new URL(capture.listing).pathname : 'Use a publication listing page';
     $('#listing-url').value = capture.listing ?? capture.article.publication.websiteUrl;
+    $('#article-details').hidden = false;
     $('#save').disabled = false;
     $('#list').disabled = false;
   } catch {
-    status('Open an article or publication in Chrome, then reopen EricFeed.');
+    status('Open an article or publication in Chrome, then reopen feeder.');
   }
 }
 
-$('#pair').onsubmit = async event => {
-  event.preventDefault();
-  try {
-    const target = serviceLocation($('#server').value);
-    if (!(await permission(target))) throw new Error('EricFeed needs access to the address you entered.');
-    const result = await api('pair', { code: $('#code').value.trim() }, { origin: target.origin });
-    connection = { origin: target.origin, token: result.token };
-    await chrome.storage.local.set({ connection });
-    status('Extension paired.');
-    await setup();
-  } catch (error) { status(error.message); }
-};
-$('#unpair').onclick = async () => {
-  await chrome.storage.local.remove('connection');
-  connection = undefined;
-  $('#code').value = '';
-  await setup();
-  status('Extension unpaired.');
-};
-async function save(full) {
-  $('#save').disabled = true;
-  $('#link').disabled = true;
-  status('Saving to EricFeed…');
-  try {
-    const value = { ...capture, requestId: crypto.randomUUID(), content: full
+async function runAction(message, action) {
+  const controls = ['#save', '#list', '#link', '#cancel', '#save-listing'].map($).filter(control => !control.disabled);
+  controls.forEach(control => { control.disabled = true; });
+  status(message);
+  try { await action(); }
+  catch (error) { status(error.message); }
+  finally { controls.forEach(control => { control.disabled = false; }); }
+}
+
+function save(full) {
+  return runAction('Saving article…', async () => {
+    $('#alternate').hidden = true;
+    const value = { ...capture, requestId: crypto.randomUUID(), captureMode: 'article', content: full
       ? { ...capture.content, userConfirmedComplete: true } : undefined };
     const result = await api('capture', value);
-    if (result.status === 'ready_to_download') {
-      $('#preview').hidden = true;
-      status('Article saved. Ready to download.');
-    } else {
-      $('#preview').hidden = !full;
-      status(full ? 'This copy needs attention (' + result.reasonCode?.replaceAll('_', ' ') + ').' : 'Link saved under Needs capture.');
-    }
-  } catch (error) { status(error.message); }
-  finally { $('#save').disabled = false; $('#link').disabled = false; }
+    $('#preview').hidden = true;
+    if (result.status === 'ready_to_download') status(full ? 'Saved to Favorites.' : 'Article saved.');
+    else if (full) status('Added to Favorites. The reading copy needs capture.');
+    else status('Link saved under Needs capture.');
+  });
 }
 $('#save').onclick = () => {
-  if (capture?.content) save(true);
-  else { $('#preview').hidden = false; $('#link').focus(); }
+  if (capture.content) return save(true);
+  $('#alternate').hidden = true;
+  $('#preview').hidden = false;
+  status('Full text is unavailable on this page.');
+  $('#link').focus();
 };
 $('#link').onclick = () => save(false);
-$('#cancel').onclick = () => { $('#preview').hidden = true; $('#save').focus(); };
+$('#cancel').onclick = () => { $('#preview').hidden = true; status(''); $('#save').focus(); };
 
-async function listingCapture(url, includeCurrent) {
-  const target = serviceLocation(url);
-  const current = new URL(capture.pageUrl);
-  const needsTab = current.origin + current.pathname !== target.origin + target.pathname;
-  if (needsTab && !(await permission(target))) throw new Error('Allow access to the publication listing to save its articles.');
-  let listingTab;
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
+
+async function withLoadedTab(url, read) {
+  const { id } = await chrome.tabs.create({ url, active: false });
   try {
-    if (needsTab) {
-      listingTab = await chrome.tabs.create({ url: target.href, active: false });
-      for (let attempt = 0; attempt < 24; attempt++) {
-        const active = await chrome.tabs.get(listingTab.id);
-        if (active.status === 'complete') break;
-        await new Promise(resolve => setTimeout(resolve, 250));
-      }
+    for (let attempt = 0; attempt < 48; attempt++) {
+      const opened = await chrome.tabs.get(id);
+      if (opened.status === 'complete' && opened.url && opened.url !== 'about:blank') return await read(id);
+      await wait(250);
     }
-    const result = await inspect(listingTab?.id ?? tab.id, 'publication');
-    if (!result.links.length) {
-      $('#alternate').hidden = false;
-      throw new Error('No issue or listing links found. Choose another publication page.');
-    }
-    if (includeCurrent && capture.article.publisherUrl && !result.links.some(link => link.url === capture.article.publisherUrl)) {
-      result.links.unshift({ url: capture.article.publisherUrl, title: capture.article.title });
-    }
-    const queued = await api('publication', { ...result, links: result.links.slice(0, 40), requestId: crypto.randomUUID() });
-    $('#alternate').hidden = true;
-    status(queued.results.length + ' article links saved. Open a readable article to capture its full text.');
+    throw new Error('The page took too long to load.');
   } finally {
-    if (listingTab) await chrome.tabs.remove(listingTab.id).catch(() => {});
+    await chrome.tabs.remove(id).catch(() => {});
   }
 }
-async function savePublication(url, includeCurrent) {
-  $('#list').disabled = true;
+
+async function startPublication(url, includeCurrent) {
+  const target = serviceLocation(url);
+  const current = new URL(capture.pageUrl);
+  const onListing = current.origin === target.origin && current.pathname === target.pathname;
+  let listing;
+  if (onListing) {
+    listing = await inspect(tab.id, 'publication');
+    if (!listing.links.length) {
+      $('#alternate').hidden = false;
+      throw new Error('No article links found. Try another publication listing.');
+    }
+  }
+  const currentArticle = includeCurrent && !onListing && capture.article.publisherUrl
+    ? { url: capture.article.publisherUrl, title: capture.article.title } : undefined;
+  const key = 'publication-' + crypto.randomUUID();
+  await chrome.storage.session.set({ [key]: { url: target.href, listing, currentArticle } });
+  await chrome.tabs.create({ url: chrome.runtime.getURL('popup.html?publication=' + key) });
+}
+
+async function readPublicationEssay(url) {
+  return withLoadedTab(url, async id => {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const essay = await inspect(id, 'article');
+      const page = new URL(essay.pageUrl);
+      const requested = new URL(url);
+      if (page.origin !== requested.origin || page.pathname.replace(/\/$/, '') !== requested.pathname.replace(/\/$/, '')) return;
+      if (essay.content) return essay;
+      if (essay.reason === 'publisher_preview') return;
+      await wait(500);
+    }
+  }).catch(() => undefined);
+}
+
+async function runPublication() {
+  document.body.dataset.publicationSave = '';
+  $('#publication-save').hidden = false;
   status('Finding article links…');
-  try { await listingCapture(url, includeCurrent); }
-  catch (error) { status(error.message); }
-  finally { $('#list').disabled = false; }
+  try {
+    const { [publicationJob]: job } = await chrome.storage.session.get(publicationJob);
+    if (!job) throw new Error('Open the publication and choose Save Publication to start a new save.');
+    await chrome.storage.session.remove(publicationJob);
+    const target = new URL(job.url);
+    if (!(await chrome.permissions.contains(hostAccess(target)))) {
+      const allow = $('#allow-publication');
+      status(`Allow access to ${target.hostname} so feeder can read the essays.`);
+      allow.hidden = false;
+      await new Promise(resolve => {
+        allow.onclick = async () => {
+          if (await permission(target).catch(() => false)) resolve();
+          else status(`Access to ${target.hostname} is needed to read its essays.`);
+        };
+      });
+      allow.hidden = true;
+      status('Finding article links…');
+    }
+    const result = job.listing ?? await withLoadedTab(job.url, id => inspect(id, 'publication'));
+    if (!result.links.length) {
+      throw new Error('No article links found. Try another publication listing.');
+    }
+    if (job.currentArticle && !result.links.some(link => link.url === job.currentArticle.url)) {
+      result.links.unshift(job.currentArticle);
+    }
+    $('#publication-title').textContent = result.publication.name;
+    const links = result.links.slice(0, 40);
+    const requestId = crypto.randomUUID();
+    status(`Saving ${links.length} article links…`);
+    const queued = await api('publication', { ...result, links, requestId });
+    const allowedOrigin = target.origin;
+    let readable = 0;
+    let illustrated = 0;
+    let checked = 0;
+    let uploadErrors = 0;
+    for (const [index, link] of links.entries()) {
+      status(`Checking essay ${index + 1} of ${links.length}. ${readable} ready to read.`);
+      let outcome = queued.results[index];
+      if (new URL(link.url).origin === allowedOrigin) {
+        const essay = await readPublicationEssay(link.url);
+        if (essay && (outcome?.status !== 'ready_to_download' || essay.content.coverUrl || essay.content.html.includes('<img '))) {
+          try {
+            outcome = await api('capture', {
+              ...essay, requestId: requestId + ':essay:' + index, captureMode: 'publication', pageUrl: link.url,
+              article: { ...essay.article, publisherUrl: link.url, publication: result.publication },
+            });
+          } catch {
+            uploadErrors++;
+          }
+        }
+      }
+      if (outcome?.status === 'ready_to_download') readable++;
+      if (outcome?.imageCount > 0) illustrated++;
+      checked++;
+    }
+    status(`${readable} of ${checked} essays ready to read. ${checked - readable} need capture.` +
+      (illustrated ? ` ${illustrated} with images.` : '') +
+      (uploadErrors ? ` Upload failed for ${uploadErrors}. Run Save Publication again to retry.` : ''));
+    $('#publication-library').href = libraryOrigin;
+    $('#publication-library').hidden = false;
+  } catch (error) {
+    status(error.message);
+  } finally {
+    $('#publication-save p').hidden = true;
+  }
+}
+function savePublication(url, includeCurrent) {
+  $('#preview').hidden = true;
+  return runAction('Finding article links…', () => startPublication(url, includeCurrent));
 }
 $('#list').onclick = () => savePublication(capture.listing ?? capture.article.publication.websiteUrl, true);
 $('#alternate').onsubmit = event => { event.preventDefault(); savePublication($('#listing-url').value, false); };
 
-await setup();
+$('#library').href = libraryOrigin;
+if (publicationJob) {
+  $('main').hidden = true;
+  await runPublication();
+} else {
+  await setup();
+}

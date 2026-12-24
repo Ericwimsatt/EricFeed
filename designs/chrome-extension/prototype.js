@@ -1,7 +1,7 @@
 const choices = [
   { id: 'quick', title: 'Quick save', description: 'Two save buttons with the article title and the issue or listing they’ll add.' },
   { id: 'format', title: 'Pick what to save', description: 'Choose full text or link before saving the article. The publication has its own save action.' },
-  { id: 'publication', title: 'Publication inbox', description: 'See which issue or listing EricFeed will add alongside the current article.' },
+  { id: 'publication', title: 'Publication inbox', description: 'See which issue or listing feeder will add alongside the current article.' },
 ];
 
 const pages = {
@@ -82,12 +82,12 @@ function outcome(entry) {
     return notice(text ? 'Cleaning article…' : 'Sending link…', text ? 'Checking full text and extracting article details.' : 'Adding this URL to your library.');
   }
   if (entry.result === 'text') {
-    return notice('Ready to download', 'Full text and article details saved to EricFeed.');
+    return notice('Ready to download', 'Full text and article details saved to feeder.');
   }
   if (entry.result === 'link') {
     return page().incomplete
-      ? notice('Needs capture', 'Link saved. Sign in on the publisher’s tab, then open EricFeed again to save the full text.')
-      : notice('Link saved', 'EricFeed will try to fetch the full text.');
+      ? notice('Needs capture', 'Link saved. Sign in on the publisher’s tab, then open feeder again to save the full text.')
+      : notice('Link saved', 'feeder will try to fetch the full text.');
   }
   if (entry.confirmPreview) {
     return `<div class="notice error" role="alert" tabindex="-1"><strong>Couldn’t save the full article</strong>
@@ -113,7 +113,7 @@ function formatPicker(entry) {
   const name = `format-${entry.id}`;
   const options = [
     ['text', 'Full text', 'Send this tab’s HTML for cleaning'],
-    ['link', 'Link', 'Let EricFeed fetch the URL'],
+    ['link', 'Link', 'Let feeder fetch the URL'],
   ];
   return `<fieldset class="formats"><legend>Article format</legend>
     ${options.map(([value, label, description]) => `<label class="format-option">
@@ -134,7 +134,7 @@ function articlePanel(entry) {
   const canUpgrade = entry.result === 'link' && current.full;
   const method = entry.id === 'publication' ? `<details class="article-method">
     <summary>${preferred() === 'text' ? 'Full text from this tab' : 'Fetch from the link'}</summary>
-    <p class="hint">${preferred() === 'text' ? 'Send this tab’s HTML for cleaning and metadata extraction.' : 'Send the URL so EricFeed can fetch the article.'}</p>
+    <p class="hint">${preferred() === 'text' ? 'Send this tab’s HTML for cleaning and metadata extraction.' : 'Send the URL so feeder can fetch the article.'}</p>
     ${preferred() === 'text' ? button('Send the link instead', 'alternate-link') : button('Save full text from this tab', 'alternate-text')}
   </details>` : '';
 
@@ -152,7 +152,7 @@ function sourceList(source) {
 }
 
 function sourcePicker(entry) {
-  return `<fieldset class="formats"><legend>Which page should EricFeed use?</legend>
+  return `<fieldset class="formats"><legend>Which page should feeder use?</legend>
     ${publication().options.map((source, index) => `<label class="format-option">
       <input type="radio" name="source-${entry.id}" value="${index}" ${index === entry.sourceIndex ? 'checked' : ''}>
       <span><b>${source.label}${index === 0 ? ' · Suggested' : ''}</b><small>${source.title} · ${source.entries.length} links</small></span>
@@ -171,7 +171,7 @@ function publicationPanel(entry) {
     ${entry.id === 'quick' && !page().listing ? '' : `<h3>${page().publication}</h3>`}
     ${saved ? notice('Publication saved', `${saved.title} · ${saved.entries.length} article links queued. Open any incomplete article while signed in to capture the full text.`)
       : entry.chooseSource
-        ? `<p class="hint source-prompt" tabindex="-1">EricFeed couldn’t identify the latest issue. Use the publication home page or this listing.</p>${sourcePicker(entry)}`
+        ? `<p class="hint source-prompt" tabindex="-1">feeder couldn’t identify the latest issue. Use the publication home page or this listing.</p>${sourcePicker(entry)}`
         : `<p class="hint">${source ? `${source.label} · ${source.title}` : 'Suggested · Publication home page'}</p>
           ${entry.id === 'publication' && source ? sourceList(source) : ''}
           <div class="actions">${saveButton(entry, 'Save Publication', 'publication', page().listing ? 'primary' : 'outline')}</div>`}
@@ -180,7 +180,7 @@ function publicationPanel(entry) {
 
 function popup(entry) {
   return `<section class="popup${entry.id === 'quick' ? ' app-theme' : ''}" data-style="${entry.id}" aria-label="${entry.title} popup">
-    <div class="popup-header"><span class="popup-brand"><span class="wordmark-icon" aria-hidden="true"></span>EricFeed</span></div>
+    <div class="popup-header"><span class="popup-brand"><span class="wordmark-icon" aria-hidden="true"></span>feeder</span></div>
     ${page().listing ? publicationPanel(entry) : ''}
     <div class="popup-body">${articlePanel(entry)}</div>
     ${page().listing ? '' : publicationPanel(entry)}

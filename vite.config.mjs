@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
@@ -28,11 +29,17 @@ export default defineConfig(({ command, mode }) => ({
       name: 'offline-library-shell',
       apply: 'build',
       writeBundle(options, bundle) {
-        if (!bundle['index.html']) return;
-        const assets = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png',
-          '/apple-touch-icon.png', ...Object.keys(bundle).map(path => '/' + path)];
-        const shell = readFileSync(resolve('web/sw.js'), 'utf8').replace('__APP_SHELL__', JSON.stringify(assets));
-        writeFileSync(resolve(options.dir, 'sw.js'), shell);
+        const page = bundle['index.html'];
+        if (mode === 'android' || page?.type !== 'asset') return;
+        const publicFiles = ['manifest.webmanifest', 'icon.svg', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png'];
+        const assets = ['/', ...publicFiles.map(path => '/' + path), ...Object.keys(bundle)
+          .filter(path => path.startsWith('assets/') && !path.endsWith('.map')).sort().map(path => '/' + path)];
+        const template = readFileSync(resolve('web/sw.js'), 'utf8');
+        const version = createHash('sha256').update(template).update(page.source).update(JSON.stringify(assets));
+        for (const path of publicFiles) version.update(readFileSync(resolve('web/public', path)));
+        const source = template.replace('__APP_SHELL__', JSON.stringify(assets))
+          .replace('__CACHE_VERSION__', JSON.stringify(version.digest('hex').slice(0, 16)));
+        writeFileSync(resolve(options.dir, 'sw.js'), source);
       },
     },
   ],

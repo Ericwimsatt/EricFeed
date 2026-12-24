@@ -1,10 +1,10 @@
-# EricFeed automatic import
+# feeder automatic import
 
-The nightly run should put complete essays in your private reading library before morning. Show **ready to download** as the main result. Keep a short list of incomplete saves and flag the publications worth browsing manually, with a reason and a link back to the article.
+The nightly run should put complete essays in the shared reading library before morning. Show **ready to download** as the main result. Keep a short list of incomplete saves and flag the publications worth browsing manually, with a reason and a link back to the article.
 
-## Scheduling and account
+## Scheduling
 
-Run in Cloudflare on a nightly schedule in Pacific time. The scheduler gets the profile and enabled sources from D1. Google sign-in connects you to that profile. The job runs in Cloudflare with the computer, Chrome, and the tablet offline. **Run now** starts the same pipeline through the signed-in web or Android app. If a run is active for this profile, return its existing run ID. Store status and intermediate counts in D1 so the app can reconnect to a run after closing. The exact nightly time can be chosen with the scheduler implementation.
+Run in Cloudflare on a nightly schedule in Pacific time. The scheduler gets the enabled sources from D1. The job runs in Cloudflare with the computer, Chrome, and the tablet offline. **Run now** starts the same pipeline through the web or Android app. If a run is active, return its existing run ID. Store status and intermediate counts in D1 so the app can reconnect to a run after closing. The exact nightly time can be chosen with the scheduler implementation.
 
 Publisher sign-ins belong to the browser. When a full article requires one, flag it for a Chrome capture from a readable tab. For The Trend Report, test delivery of full subscriber posts by email as a future route that can run unattended. FT Alphaville also advertises free access with registration, so a signed-in Chrome capture is a concrete path for that source.
 

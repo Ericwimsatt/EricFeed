@@ -1,6 +1,7 @@
 node_modules/
 dist/
 dist-extension/
+android/build/
 .ericfeed/
 .cf/
 .env*

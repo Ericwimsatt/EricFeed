@@ -3,42 +3,41 @@
 <head>
   <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
   <link rel="stylesheet" href="app-theme.css"><link rel="stylesheet" href="popup.css">
-  <title>EricFeed Quick save</title>
+  <title>feeder Quick save</title>
 </head>
 <body>
-  <header><img src="icon.svg" width="20" height="20" alt="">EricFeed</header>
-  <form id="pair" hidden>
-    <label for="server">EricFeed address</label><input id="server" name="server" type="url" required>
-    <label for="code">Pairing code</label><input id="code" name="code" autocomplete="off" required>
-    <button type="submit" class="app-button" data-variant="primary">Pair extension</button>
-    <p>In your EricFeed library, open Save links and settings to generate a code.</p>
-  </form>
-  <main hidden>
-    <section>
-      <p id="publication"></p><h1 id="title"></h1><p id="byline"></p>
-      <button id="save" class="app-button" data-variant="primary">Load entire article</button>
-      <div id="preview" hidden>
-        <p>A full reading copy could not be verified.</p>
-        <button id="link" class="app-button" data-variant="primary">Save link only</button>
-        <button id="cancel" class="app-button">Cancel</button>
-      </div>
-    </section>
-    <section>
-      <h2>Publication</h2>
-      <p id="listing"></p>
-      <button id="list" class="app-button">Load entire publication</button>
-      <form id="alternate" hidden>
-        <label for="listing-url">Publication issue or listing URL</label>
-        <input id="listing-url" name="listing-url" type="url" required>
-        <button class="app-button">Load this listing</button>
-      </form>
-    </section>
-    <section class="library-actions">
-      <a id="library" href="#" target="_blank" rel="noreferrer">Open library</a>
-      <button id="unpair" type="button">Unpair</button>
-    </section>
+  <header>
+    <span class="brand"><img src="icon.svg" width="18" height="18" alt="">feeder</span>
+    <a id="library" target="_blank" rel="noreferrer">Go to library</a>
+  </header>
+  <main>
+    <div id="article-details" hidden>
+      <h1 id="title"></h1>
+      <p id="publication"></p>
+    </div>
+    <div class="actions save-actions">
+      <button id="save" type="button" class="app-button" data-variant="primary" disabled>Save Article</button>
+      <button id="list" type="button" class="app-button" disabled>Save Publication</button>
+    </div>
   </main>
-  <p id="status" role="status"></p>
+  <section id="publication-save" hidden>
+    <h1 id="publication-title">Save publication</h1>
+    <p>Keep this tab open while feeder saves the essays.</p>
+  </section>
+  <footer>
+    <p id="status" role="status"></p>
+    <button id="allow-publication" class="app-button" type="button" hidden>Allow access</button>
+    <div id="preview" class="actions" hidden>
+      <button id="link" type="button" class="app-button">Save link only</button>
+      <button id="cancel" type="button" class="app-button">Cancel</button>
+    </div>
+    <form id="alternate" hidden>
+      <label for="listing-url">Publication listing URL</label>
+      <input id="listing-url" name="listing-url" type="url" required>
+      <button id="save-listing" class="app-button">Save this listing</button>
+    </form>
+    <a id="publication-library" class="app-button" hidden>Go to library</a>
+  </footer>
   <script type="module" src="popup.mjs"></script>
 </body>
 </html>

@@ -9,7 +9,8 @@ export function localStorage(root = '.ericfeed') {
   db.exec('PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS local_schema (name TEXT PRIMARY KEY)');
   db.exec('BEGIN IMMEDIATE');
   try {
-    for (const name of ['0001_article_library.sql', '0002_reader.sql']) {
+    for (const name of ['0001_article_library.sql', '0002_reader.sql', '0003_favorites.sql', '0004_shared_library.sql',
+      '0005_favorite_order.sql']) {
       if (db.prepare('SELECT 1 FROM local_schema WHERE name=?').get(name)) continue;
       db.exec(readFileSync(new URL('../migrations/' + name, import.meta.url), 'utf8'));
       db.prepare('INSERT INTO local_schema VALUES (?)').run(name);
@@ -76,9 +77,4 @@ export function localStorage(root = '.ericfeed') {
       },
     },
   };
-}
-
-export async function initProfile(env, subject = 'local-reader') {
-  await env.DB.prepare('INSERT OR IGNORE INTO profiles (id,google_subject,created_at) VALUES (?,?,?)')
-    .bind('owner', subject, Date.now()).run();
 }

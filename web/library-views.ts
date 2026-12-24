@@ -6,6 +6,10 @@ export function readingPercent(item: Article) {
   return Math.round((item.fraction ?? 0) * 100);
 }
 
+export function compareFavoriteOrder(a: Article, b: Article) {
+  return (b.favorited_at ?? b.added_at) - (a.favorited_at ?? a.added_at) || a.title.localeCompare(b.title);
+}
+
 export function essaysInProgress(items: Article[]) {
   return items.filter(item => !item.finished_at && readingPercent(item) > 0)
     .sort((a, b) => (b.updated_at ?? 0) - (a.updated_at ?? 0));

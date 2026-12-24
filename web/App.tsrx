@@ -1,18 +1,23 @@
 import { useEffect, useState } from 'octane';
-import { api, clearDevice, coverUrl, downloadPackage, renderedCopy, savedPackage, savedPosition,
+import { articleIdFromPath, articlePath } from '../src/article-route.mjs';
+import { api, coverUrl, downloadPackage, renderedCopy, savedPackage, savedPosition,
   savedShelf, saveShelf, storePosition, type Article, type Position } from './device';
 import { makeBook } from './book';
-import { completionDate, essaysInProgress, groupPublications, readingPercent } from './library-views';
+import { compareFavoriteOrder, completionDate, essaysInProgress, groupPublications, readingPercent } from './library-views';
 import { PublicationShelf, publicationPath, publisherMark } from './PublicationShelf.tsrx';
 import { HamburgerMenuButton } from './HamburgerMenuButton.tsrx';
-import { Appearance } from './Appearance.tsrx';
 
 const completedDateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const publicationDateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeZone: 'UTC' });
 
-type Session = { profile?: string; google?: boolean; local?: boolean };
+const androidLocal = import.meta.env.MODE === 'android' && location.hostname === '127.0.0.1';
 type Run = { finished_at: number | null; errors: string };
 type Feed = { id: string; name: string; enabled: boolean };
+type InstallPrompt = Event & { prompt(): Promise<{ outcome: 'accepted' | 'dismissed' }> };
+type FavoriteActions = {
+  disabled: boolean;
+  update: (item: Article, moveToTop?: boolean) => Promise<void>;
+};
 
 function Publication({ name, platform }: { name: string; platform: string | null }) @{
   <span class="publication">
@@ -37,8 +42,21 @@ function CoverPlaceholder({ item }: { item: Article }) @{
   </div>
 }
 
-function Card({ item, profile, open, offline, hideOfflineLabel = false }: {
-  item: Article; profile: string; open: (item: Article) => void; offline: boolean; hideOfflineLabel?: boolean;
+function FavoriteButton({ item, actions }: { item: Article; actions: FavoriteActions }) @{
+  <button type="button" class="favorite-toggle" disabled={actions.disabled}
+    aria-label={'Favorite: ' + item.title} aria-pressed={Boolean(item.is_favorite)}
+    title={item.is_favorite ? 'Remove from Favorites' : 'Add to Favorites'}
+    onClick={() => void actions.update(item)}>
+    <svg width="19" height="19" viewBox="0 0 24 24" fill={item.is_favorite ? 'currentColor' : 'none'}
+      stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true">
+      <path d="m12 2.7 2.8 5.9 6.5 1-4.7 4.6 1.1 6.5-5.7-3.1-5.7 3.1 1.1-6.5-4.7-4.6 6.5-1z" />
+    </svg>
+  </button>
+}
+
+function Card({ item, open, offline, favoriteActions, moveToTop = false, hideOfflineLabel = false }: {
+  item: Article; open: (event: MouseEvent) => void; offline: boolean; hideOfflineLabel?: boolean;
+  favoriteActions: FavoriteActions; moveToTop?: boolean;
 }) @{
   const percent = readingPercent(item);
   const [cover, setCover] = useState<string | null>(null);
@@ -46,7 +64,7 @@ function Card({ item, profile, open, offline, hideOfflineLabel = false }: {
   useEffect(() => {
     let active = true;
     let object: string | undefined;
-    savedPackage(profile, item).then(copy => {
+    savedPackage(item).then(copy => {
       if (!active) return;
       setReady(Boolean(copy));
       if (copy?.manifest.coverPath && copy.files[copy.manifest.coverPath]) {
@@ -57,9 +75,9 @@ function Card({ item, profile, open, offline, hideOfflineLabel = false }: {
       }
     }).catch(() => {});
     return () => { active = false; if (object) URL.revokeObjectURL(object); };
-  }, [profile, item.id, item.version, offline]);
+  }, [item.id, item.version, offline]);
   <article class="card">
-    <button class="card-open" onClick={() => open(item)}>
+    <a class="card-open" href={articlePath(item)} onClick={open}>
       <div class="card-cover">
         @if (cover) { <img class="cover" src={cover!} alt="" loading="lazy" onError={() => setCover(null)} /> }
         @else { <CoverPlaceholder item={item} /> }
@@ -69,7 +87,8 @@ function Card({ item, profile, open, offline, hideOfflineLabel = false }: {
         <h3 title={item.title}>{item.title}</h3>
         <div class="card-meta">
           @if (item.byline) { <p class="card-author" title={item.byline}>{item.byline}</p> }
-          @if (item.finished_at) { <p class="card-state">Finished</p> }
+          @if (!item.version) { <p class="card-state">Needs capture</p> }
+          @else if (item.finished_at) { <p class="card-state">Finished</p> }
           @else if (percent > 0) {
             <p class="card-state">{percent + '%'}<span class="card-progress-label"> read</span></p>
           } @else if (item.published_on) {
@@ -77,13 +96,27 @@ function Card({ item, profile, open, offline, hideOfflineLabel = false }: {
           } @else if (ready && !hideOfflineLabel) { <p class="card-state">Saved offline</p> }
         </div>
       </div>
-    </button>
+    </a>
+    <div class="card-actions">
+      @if (moveToTop) {
+        <button type="button" class="card-action" disabled={favoriteActions.disabled}
+          aria-label={'Move to top of Favorites: ' + item.title} title="Move to top of Favorites"
+          onClick={() => void favoriteActions.update(item, true)}>
+          <svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor"
+            stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M10 16V4m-5 5 5-5 5 5" />
+          </svg>
+        </button>
+      }
+      <FavoriteButton item={item} actions={favoriteActions} />
+    </div>
   </article>
 }
 
-function Reader({ item, profile, offline, backDestination, backLabel, saved, downloaded }: {
-  item: Article; profile: string; offline: boolean; backDestination: string; backLabel: string;
+function Reader({ item, offline, backDestination, backLabel, saved, downloaded, favoriteActions, favoriteError }: {
+  item: Article; offline: boolean; backDestination: string; backLabel: string;
   saved: (item: Article, position: Position, sync: boolean) => void; downloaded: () => void;
+  favoriteActions: FavoriteActions; favoriteError: string;
 }) @{
   const [status, setStatus] = useState('');
   const [ready, setReady] = useState(false);
@@ -93,11 +126,15 @@ function Reader({ item, profile, offline, backDestination, backLabel, saved, dow
     let dispose: (() => void) | undefined;
     let stopScroll: (() => void) | undefined;
     const articleId = item.id;
+    const stillReading = () => (articleIdFromPath(location.pathname) ?? location.hash.slice(1)) === articleId;
     setReady(false);
-    if (!item.version) return;
+    if (!item.version) {
+      setStatus('Capture the full article with the Chrome extension to read it offline.');
+      return;
+    }
     setStatus('Opening reading copy…');
     const load = async () => {
-      const [copy, local] = await Promise.all([downloadPackage(profile, item, false), savedPosition(profile, articleId)]);
+      const [copy, local] = await Promise.all([downloadPackage(item, false), savedPosition(articleId)]);
       const view = await renderedCopy(copy);
       if (!active) { view.release(); return; }
       dispose = view.release;
@@ -126,11 +163,11 @@ function Reader({ item, profile, offline, backDestination, backLabel, saved, dow
       let suppressed = true;
       const initial = requestAnimationFrame(() => { suppressed = false; });
       function onScroll() {
-        if (suppressed || frame || location.hash.slice(1) !== articleId) return;
+        if (suppressed || frame || !stillReading()) return;
         frame = requestAnimationFrame(() => {
           frame = 0;
           const max = maxScroll();
-          if (!max || location.hash.slice(1) !== articleId) return;
+          if (!max || !stillReading()) return;
           const fraction = Math.min(1, Math.max(0, window.scrollY / max));
           // Focusing a toolbar button or leaving the view can scroll the document to its header.
           if (fraction === 0 && latest?.fraction) return;
@@ -144,7 +181,7 @@ function Reader({ item, profile, offline, backDestination, backLabel, saved, dow
           if (latest && latest.fraction === next.fraction) return;
           latest = next;
           saved(item, next, false);
-          storePosition(profile, articleId, next).catch(() => setStatus('Reading position could not be stored on this device.'));
+          storePosition(articleId, next).catch(() => setStatus('Reading position could not be stored on this device.'));
           window.clearTimeout(timer);
           timer = window.setTimeout(() => { timer = 0; saved(item, next, true); }, 550);
         });
@@ -163,64 +200,70 @@ function Reader({ item, profile, offline, backDestination, backLabel, saved, dow
     };
     load().catch(error => { if (active) setStatus('Could not open this copy. ' + error.message); });
     return () => { active = false; stopScroll?.(); dispose?.(); };
-  }, [item.id, item.version, profile]);
+  }, [item.id, item.version]);
 
   const closeMenu = () => document.getElementById('reader-menu')?.hidePopover();
   const download = async () => {
     closeMenu();
     try {
       setStatus('Downloading…');
-      await downloadPackage(profile, item, true);
+      await downloadPackage(item, true);
       setStatus('Ready on this device.');
       downloaded();
     } catch (error) { setStatus('Download failed. ' + (error as Error).message); }
   };
   <section class="reader">
-    <header class="reader-head">
-      <div class="reader-cover" id="reader-cover" aria-hidden="true"></div>
-      <nav class="reader-controls" aria-label="Reader navigation">
-        <a class="app-button reader-icon" href={backDestination} aria-label={backLabel}>
-          <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4m5-5-5 5 5 5" /></svg>
-        </a>
+    <nav class="reader-controls" aria-label="Reader navigation">
+      <a class="app-button reader-icon" href={backDestination} aria-label={backLabel}>
+        <svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 10H4m5-5-5 5 5 5" /></svg>
+      </a>
+      <div class="reader-actions">
+        <FavoriteButton item={item} actions={favoriteActions} />
         @if (!offline) {
           <>
             <HamburgerMenuButton label="Article actions" target="reader-menu" />
             <div id="reader-menu" class="reader-menu" popover="auto">
               <a href={item.url} target="_blank" rel="noreferrer" onClick={closeMenu}>Open original</a>
+              <button type="button" onClick={() => { closeMenu(); void favoriteActions.update(item); }} disabled={favoriteActions.disabled}>
+                {item.is_favorite ? 'Remove from Favorites' : 'Add to Favorites'}
+              </button>
               @if (item.version) { <button type="button" onClick={download}>Save to this device</button> }
             </div>
           </>
         }
-      </nav>
-      <h1 class="reader-title reader-measure">{item.title}</h1>
-      <div class="reader-heading">
-        <div class="reader-measure">
-          <Publication name={item.publication} platform={item.platform} />
-          @if (item.byline || item.published_on) {
-            <p class="reader-byline">
-              @if (item.byline) { <span>{item.byline}</span> }
-              @if (item.byline && item.published_on) { <span aria-hidden="true">·</span> }
-              @if (item.published_on) { <PublicationDate date={item.published_on} /> }
-            </p>
-          }
-          <div class="reader-intro" id="reader-intro"></div>
-        </div>
       </div>
-    </header>
-    <div class="reader-measure reader-content">
-      @if (offline) { <p>Offline</p> }
-      <p class="reader-status" role="status">{status}</p>
-      <article class="reading-copy" id="reading-copy"></article>
-      @if (ready) {
-        <div class="reader-end"><a class="app-button" href="/">Return to library</a></div>
-      }
+    </nav>
+    <div class="reader-cover" id="reader-cover"></div>
+    <div class="reader-sheet">
+      <header class="reader-head reader-measure">
+        <Publication name={item.publication} platform={item.platform} />
+        <h1 class="reader-title">{item.title}</h1>
+        @if (item.byline || item.published_on) {
+          <p class="reader-byline">
+            @if (item.byline) { <span>{item.byline}</span> }
+            @if (item.byline && item.published_on) { <span aria-hidden="true">·</span> }
+            @if (item.published_on) { <PublicationDate date={item.published_on} /> }
+          </p>
+        }
+      </header>
+      <div class="reader-measure reader-content">
+        @if (offline) { <p>Offline</p> }
+        @if (favoriteError) { <p role="alert">{favoriteError}</p> }
+        <p class="reader-status" role="status">{status}</p>
+        <div class="reader-intro" id="reader-intro"></div>
+        <article class="reading-copy" id="reading-copy"></article>
+        @if (ready) {
+          <div class="reader-end"><a class="app-button" href="/">Return to library</a></div>
+        }
+      </div>
     </div>
   </section>
 }
 
-function EssayShelf({ id, title, essays, expanded, limit, infinite = false, profile, offline, epoch, open }: {
+function EssayShelf({ id, title, essays, expanded, limit, infinite = false, offline, epoch, open, favoriteActions }: {
     id: string; title: string; essays: Article[]; expanded: boolean;
-    limit: number; infinite?: boolean; profile: string; offline: boolean; epoch: number; open: (item: Article) => void;
+    limit: number; infinite?: boolean; offline: boolean; epoch: number; open: (event: MouseEvent) => void;
+    favoriteActions: FavoriteActions;
   }) @{
   const [publication, setPublication] = useState('');
   const [origin, setOrigin] = useState('');
@@ -261,7 +304,7 @@ function EssayShelf({ id, title, essays, expanded, limit, infinite = false, prof
       }
     </div>
     <div id={id + '-essays'} class={compactCards ? 'compact-shelf-cards' : ''}>
-      @if (expanded) {
+      @if (expanded && essays.length) {
         <div class="filters">
           <label>Publication
             <select value={publication} onChange={event => setPublication((event.target as HTMLSelectElement).value)}>
@@ -278,41 +321,54 @@ function EssayShelf({ id, title, essays, expanded, limit, infinite = false, prof
       }
       <div class={'shelf-grid' + (id === 'continue-reading' && !expanded ? ' shelf-grid-resume' : '')}>
         @for (const item of visible; key item.id + ':' + epoch) {
-          <Card item={item} profile={profile} offline={offline} open={open} hideOfflineLabel={recentlyAddedViewAll} />
+          <Card item={item} offline={offline} open={open} hideOfflineLabel={recentlyAddedViewAll}
+            favoriteActions={favoriteActions} moveToTop={expanded && id === 'favorites'} />
         }
-        @empty { <p>{expanded ? 'No essays match these filters.' : 'Your library is empty.'}</p> }
+        @empty {
+          <p>{id === 'favorites' && !essays.length ? 'Select the star on an essay to add it to Favorites.'
+            : expanded ? 'No essays match these filters.' : 'Your library is empty.'}</p>
+        }
       </div>
       @if (hasMore) { <div id={sentinelId} aria-hidden="true"></div> }
     </div>
   </section>
 }
 
-function Library({ profile, offline, items: libraryItems, refresh, wipe }: {profile: string; offline: boolean; items: Article[];
-    refresh: () => Promise<void>; wipe: () => Promise<void>}) @{
+function Library({ offline, items: libraryItems, refresh, install }: {offline: boolean; items: Article[];
+    refresh: () => Promise<void>; install?: () => Promise<void>}) @{
   const items = libraryItems.filter(item => item.version !== null);
-  const expanded = location.pathname.slice(1);
-  const [currentId, setCurrentId] = useState(location.hash.slice(1));
+  const [href, setHref] = useState(location.href);
+  const { pathname, hash } = new URL(href);
+  const pathId = articleIdFromPath(pathname);
+  const currentId = pathId ?? hash.slice(1);
+  const expanded = pathname.slice(1);
+  const shelfPath = pathname.startsWith('//') ? '/' : pathname;
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(false);
-  const [hasDownloads, setHasDownloads] = useState(false);
+  const [savingFavorite, setSavingFavorite] = useState(false);
+  const [favoriteError, setFavoriteError] = useState('');
+  const [downloadCount, setDownloadCount] = useState(0);
   const [epoch, setEpoch] = useState(0);
   const [positions, setPositions] = useState<Record<string, Position>>({});
   const [feeds, setFeeds] = useState<Feed[]>([]);
   const [run, setRun] = useState<Run | null>(null);
-  const [code, setCode] = useState('');
   const [excluded, setExcluded] = useState<string[]>([]);
 
   useEffect(() => {
-    const change = () => { setCurrentId(location.hash.slice(1)); window.scrollTo(0, 0); };
+    const change = () => { setHref(location.href); window.scrollTo(0, 0); };
     window.addEventListener('hashchange', change);
-    return () => window.removeEventListener('hashchange', change);
+    window.addEventListener('popstate', change);
+    return () => {
+      window.removeEventListener('hashchange', change);
+      window.removeEventListener('popstate', change);
+    };
   }, []);
   useEffect(() => {
     let alive = true;
     const sync = async () => {
-      const entries = await Promise.all(items.map(async item => [item, await savedPosition(profile, item.id), await savedPackage(profile, item)] as const));
+      const entries = await Promise.all(items.map(async item => [item, await savedPosition(item.id), await savedPackage(item)] as const));
       if (!alive) return;
-      setHasDownloads(entries.some(([, , copy]) => Boolean(copy)));
+      setDownloadCount(entries.filter(([, , copy]) => Boolean(copy)).length);
       setPositions(before => {
         const next = { ...before };
         for (const [item, local] of entries) {
@@ -326,7 +382,33 @@ function Library({ profile, offline, items: libraryItems, refresh, wipe }: {prof
     };
     sync().catch(() => {});
     return () => { alive = false; };
-  }, [libraryItems, offline, epoch, profile]);
+  }, [libraryItems, offline, epoch]);
+
+  useEffect(() => {
+    const favorites = items.filter(item => item.is_favorite);
+    if (offline || !favorites.length) return;
+    let active = true;
+    let retry = 0;
+    const downloadFavorites = async () => {
+      let downloaded = false;
+      let failed = false;
+      for (const item of favorites) {
+        if (!active) return;
+        try {
+          if (await savedPackage(item) || !active) continue;
+          await downloadPackage(item, true);
+          downloaded = true;
+        } catch {
+          failed = true;
+        }
+      }
+      if (!active) return;
+      if (downloaded) setEpoch(value => value + 1);
+      if (failed) retry = window.setTimeout(downloadFavorites, 30_000);
+    };
+    void downloadFavorites();
+    return () => { active = false; window.clearTimeout(retry); };
+  }, [libraryItems, offline]);
 
   useEffect(() => {
     if (offline) return;
@@ -349,12 +431,17 @@ function Library({ profile, offline, items: libraryItems, refresh, wipe }: {prof
     setPositions(before => (before[item.id]?.updatedAt ?? 0) >= position.updatedAt ? before : { ...before, [item.id]: position });
     if (sync && navigator.onLine) api('progress/' + item.id, position).catch(() => {});
   };
-  const current = items.find(item => item.id === currentId);
+  const current = libraryItems.find(item => item.id === currentId);
+  useEffect(() => {
+    if (!current || pathId) return;
+    window.history.replaceState({ articleBack: shelfPath }, '', articlePath(current));
+    setHref(location.href);
+  }, [current, pathId, shelfPath]);
   const external = currentId === 'external-essays';
   const settings = currentId === 'settings';
   const history = expanded === 'reading-history';
   const publicationPage = expanded.startsWith('publications/');
-  const atLibrary = !current && !external && !settings && !history && !publicationPage;
+  const atLibrary = !pathId && !current && !external && !settings && !history && !publicationPage;
   const closeMenu = () => document.getElementById('library-menu')?.hidePopover();
   const all = items.map(item => {
     const local = positions[item.id];
@@ -364,13 +451,62 @@ function Library({ profile, offline, items: libraryItems, refresh, wipe }: {prof
     } : item;
   });
   const publications = groupPublications(libraryItems, all);
-  const publication = publicationPage ? publications.find(source => publicationPath(source.id) === location.pathname) : undefined;
+  const publication = publicationPage ? publications.find(source => publicationPath(source.id) === pathname) : undefined;
   const finished = history ? all.filter(item => item.finished_at).sort((a, b) => b.finished_at! - a.finished_at!) : [];
-  const backDestination = current || external || settings ? location.pathname : '/';
-  const backLabel = current && history ? 'Back to reading history' : current && publicationPage
+  const backDestination = pathId ? window.history.state?.articleBack ?? '/' : current || external || settings ? pathname : '/';
+  const backLabel = backDestination === '/reading-history' ? 'Back to reading history' : backDestination.startsWith('/publications/')
     ? 'Back to publication' : 'Back to library';
   const resume = essaysInProgress(all);
-  const open = (item: Article) => { location.hash = item.id; };
+  const favorites = [
+    ...all.filter(item => item.is_favorite),
+    ...libraryItems.filter(item => item.is_favorite && !item.version),
+  ].sort(compareFavoriteOrder);
+  const open = (event: MouseEvent) => {
+    if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    event.preventDefault();
+    window.history.pushState({ articleBack: shelfPath }, '', (event.currentTarget as HTMLAnchorElement).href);
+    setHref(location.href);
+    window.scrollTo(0, 0);
+  };
+  const favorite = async (item: Article, moveToTop = false) => {
+    if (offline || savingFavorite) return;
+    setSavingFavorite(true);
+    setFavoriteError('');
+    try {
+      const path = 'favorites/' + item.id;
+      if (moveToTop) await api(path + '/move-to-top', {});
+      else await api(path, { favorite: !item.is_favorite });
+      await refresh();
+    } catch (error) {
+      setFavoriteError('Could not update Favorites. ' + (error as Error).message);
+    } finally {
+      setSavingFavorite(false);
+    }
+  };
+  const favoriteActions = { disabled: offline || savingFavorite, update: favorite };
+  const downloadLibrary = async () => {
+    closeMenu();
+    setPending(true);
+    setExcluded([]);
+    const failures = libraryItems.filter(item => !item.version)
+      .map(item => item.title + ' · ' + (item.reason || 'reading copy unavailable'));
+    try {
+      await navigator.storage?.persist?.().catch(() => false);
+      for (const [index, item] of items.entries()) {
+        setMessage('Downloading essay ' + (index + 1) + ' of ' + items.length + '…');
+        try {
+          await downloadPackage(item, true);
+        } catch (error) {
+          failures.push(item.title + ' · ' + (error as Error).message);
+        }
+      }
+      setExcluded(failures);
+      setMessage(failures.length ? 'Download finished with exclusions.' : 'Download finished.');
+    } finally {
+      setEpoch(value => value + 1);
+      setPending(false);
+    }
+  };
   const book = async () => {
     closeMenu();
     setPending(true);
@@ -378,12 +514,12 @@ function Library({ profile, offline, items: libraryItems, refresh, wipe }: {prof
     setMessage('Preparing your book…');
     try {
       if (!offline) await navigator.storage?.persist().catch(() => false);
-      const { file, excluded } = await makeBook(profile, items);
+      const { file, excluded } = await makeBook(items);
       if (file) {
         const url = URL.createObjectURL(file);
         const link = document.createElement('a');
         link.href = url;
-        link.download = 'EricFeed Reading Library.epub';
+        link.download = 'feeder Reading Library.epub';
         link.click();
         window.setTimeout(() => URL.revokeObjectURL(url), 30_000);
       }
@@ -429,15 +565,6 @@ function Library({ profile, offline, items: libraryItems, refresh, wipe }: {prof
     try { setFeeds((await api<{ sources: Feed[] }>('sources', { sourceId: source.id, enabled })).sources); }
     catch (error) { setMessage((error as Error).message); }
   };
-  const pair = async () => {
-    try { setCode((await api<{ code: string }>('pairing-code', {})).code); }
-    catch (error) { setMessage((error as Error).message); }
-  };
-  const signOut = async () => {
-    closeMenu();
-    try { await wipe(); }
-    catch (error) { setMessage((error as Error).message); }
-  };
 
   <>
     @if (!atLibrary && !current) {
@@ -447,9 +574,13 @@ function Library({ profile, offline, items: libraryItems, refresh, wipe }: {prof
       </nav>
     }
     <main class={current ? 'reader-main' : ''}>
+      @if (!current && favoriteError) { <p role="alert">{favoriteError}</p> }
       @if (current) {
-        <Reader key={current.id} item={current} profile={profile} offline={offline} backDestination={backDestination}
-          backLabel={backLabel} saved={record} downloaded={() => setEpoch(value => value + 1)} />
+        <Reader key={current.id} item={current} offline={offline} backDestination={backDestination}
+          backLabel={backLabel} saved={record} downloaded={() => setEpoch(value => value + 1)}
+          favoriteActions={favoriteActions} favoriteError={favoriteError} />
+      } @else if (pathId) {
+        <section class="secondary-view"><h1>Article unavailable</h1></section>
       } @else if (history) {
         <section class="secondary-view">
           <h1>Reading history</h1>
@@ -457,7 +588,7 @@ function Library({ profile, offline, items: libraryItems, refresh, wipe }: {prof
             @for (const item of finished; key item.id) {
               <li>
                 <div>
-                  <a href={'#' + item.id}>{item.title}</a>
+                  <a href={articlePath(item)} onClick={open}>{item.title}</a>
                   <Publication name={item.publication} platform={item.platform} />
                 </div>
                 <time datetime={new Date(item.finished_at!).toISOString()}>Finished {completedDateFormat.format(item.finished_at!)}</time>
@@ -471,7 +602,7 @@ function Library({ profile, offline, items: libraryItems, refresh, wipe }: {prof
           <h1>{publication?.name ?? 'Publication'}</h1>
           <div class="shelf-grid">
             @for (const item of (publication?.unread ?? []); key item.id + ':' + epoch) {
-              <Card item={item} profile={profile} offline={offline} open={open} />
+              <Card item={item} offline={offline} open={open} favoriteActions={favoriteActions} />
             }
             @empty { <p>{publication ? 'No unread essays from this publication.' : 'This publication is unavailable.'}</p> }
           </div>
@@ -491,7 +622,6 @@ function Library({ profile, offline, items: libraryItems, refresh, wipe }: {prof
       } @else if (settings) {
         <section class="secondary-view">
           <h1>Save links and settings</h1>
-          <Appearance />
           @if (offline) {
             <p>Connect to the internet to save links or manage automatic imports.</p>
           } @else {
@@ -501,10 +631,6 @@ function Library({ profile, offline, items: libraryItems, refresh, wipe }: {prof
                 <textarea id="links" name="links" rows="3" placeholder="Paste one URL per line"></textarea>
                 <button class="app-button" type="submit" disabled={pending}>Import links</button>
               </form>
-              <div class="pair">
-                <button class="app-button" onClick={pair}>Pair Chrome extension</button>
-                @if (code) { <><p>Paste this single-use code into the extension within five minutes.</p><input aria-label="Chrome pairing code" value={code} readOnly /></> }
-              </div>
               <fieldset class="feeds"><legend>Automatic imports</legend>
                 @for (const feed of feeds; key feed.id) {
                   <label><input type="checkbox" checked={feed.enabled} onChange={event => toggle(feed, (event.target as HTMLInputElement).checked)} />{feed.name}</label>
@@ -523,16 +649,35 @@ function Library({ profile, offline, items: libraryItems, refresh, wipe }: {prof
               <nav id="library-menu" class="library-menu" popover="auto" aria-label="Library menu">
                 <a href="#external-essays" onClick={closeMenu}>View external essays</a>
                 <a href="/reading-history" onClick={closeMenu}>Reading history</a>
-                <button type="button" onClick={book} disabled={pending || (offline ? !hasDownloads : !items.length)}>Download library EPUB</button>
+                @if (install) {
+                  <button type="button" onClick={() => {
+                    closeMenu();
+                    void install().catch(() => setMessage('Open your browser menu to install feeder.'));
+                  }}>Install feeder</button>
+                }
+                <button type="button" onClick={downloadLibrary} disabled={pending || offline || !items.length}>Download library for offline reading</button>
+                @if (import.meta.env.MODE !== 'android') {
+                  <button type="button" onClick={book} disabled={pending || (offline ? !downloadCount : !items.length)}>Download library EPUB</button>
+                }
                 <button type="button" onClick={runNow} disabled={offline || pending || Boolean(run && !run.finished_at)}>Run import now</button>
                 <a href="#settings" onClick={closeMenu}>Save links and settings</a>
-                <button type="button" onClick={signOut} disabled={offline}>Sign out</button>
+                @if (import.meta.env.MODE === 'android') {
+                  <a href="/android/backend" onClick={closeMenu}>Library backend</a>
+                }
               </nav>
             </div>
-            @if (offline) { <p>Offline</p> }
+            @if (offline) { <>
+              <p>Offline</p>
+              @if (import.meta.env.MODE === 'android') {
+                <button type="button" class="app-button" onClick={refresh}>Reconnect to library</button>
+              }
+            </> }
+            @if (downloadCount || import.meta.env.MODE === 'android') {
+              <p>{downloadCount} {downloadCount === 1 ? 'essay' : 'essays'} ready offline</p>
+            }
             <p role="status">{message}</p>
             @if (excluded.length) {
-              <details><summary>Essays that could not be exported</summary>
+              <details><summary>Excluded essays</summary>
                 <ul>@for (const title of excluded; key title) { <li>{title}</li> }</ul>
               </details>
             }
@@ -545,7 +690,7 @@ function Library({ profile, offline, items: libraryItems, refresh, wipe }: {prof
           </section>
           @if (resume.length && (expanded === 'continue-reading' || !expanded)) {
             <EssayShelf id="continue-reading" title="Continue reading" essays={resume} expanded={expanded === 'continue-reading'}
-              limit={4} profile={profile} offline={offline} epoch={epoch} open={open} />
+              limit={4} offline={offline} epoch={epoch} open={open} favoriteActions={favoriteActions} />
           }
           @if (expanded === 'continue-reading' && !resume.length) {
             <section class="secondary-view">
@@ -554,9 +699,13 @@ function Library({ profile, offline, items: libraryItems, refresh, wipe }: {prof
             </section>
           }
           @if (!expanded && publications.length) { <PublicationShelf publications={publications} /> }
-          @if (expanded !== 'continue-reading') {
+          @if (!expanded || expanded === 'favorites') {
+            <EssayShelf id="favorites" title="Favorites" essays={favorites} expanded={expanded === 'favorites'}
+              limit={4} offline={offline} epoch={epoch} open={open} favoriteActions={favoriteActions} />
+          }
+          @if (!expanded || expanded === 'recently-added') {
             <EssayShelf id="recently-added" title="Recently added" essays={all} expanded={expanded === 'recently-added'}
-              limit={8} infinite={!expanded} profile={profile} offline={offline} epoch={epoch} open={open} />
+              limit={8} infinite={!expanded} offline={offline} epoch={epoch} open={open} favoriteActions={favoriteActions} />
           }
         </>
       }
@@ -565,63 +714,76 @@ function Library({ profile, offline, items: libraryItems, refresh, wipe }: {prof
 }
 
 export function App() @{
-  const [session, setSession] = useState<Session | null>(null);
-  const [items, setItems] = useState<Article[]>([]);
+  const [items, setItems] = useState<Article[] | null>(null);
   const [offline, setOffline] = useState(false);
-  const [error, setError] = useState(new URLSearchParams(location.search).has('login') ? 'Google sign-in could not be completed.' : '');
+  const [error, setError] = useState('');
+  const [installPrompt, setInstallPrompt] = useState<InstallPrompt | null>(null);
+  useEffect(() => {
+    if (!import.meta.env.PROD || import.meta.env.MODE === 'android') return;
+    const available = (event: Event) => {
+      event.preventDefault();
+      setInstallPrompt(event as InstallPrompt);
+    };
+    const installed = () => setInstallPrompt(null);
+    window.addEventListener('beforeinstallprompt', available);
+    window.addEventListener('appinstalled', installed);
+    return () => {
+      window.removeEventListener('beforeinstallprompt', available);
+      window.removeEventListener('appinstalled', installed);
+    };
+  }, []);
+  const install = installPrompt ? async () => {
+    setInstallPrompt(null);
+    await installPrompt.prompt();
+  } : undefined;
   const refresh = async () => {
     try {
-      const next = await api<Session>('session');
-      setSession(next);
+      const library = await api<{ items: Article[] }>('library');
+      setItems(library.items);
       setOffline(false);
-      if (next.profile) {
-        const library = await api<{ items: Article[] }>('library');
-        setItems(library.items);
-        await saveShelf({ profile: next.profile, items: library.items });
-      }
+      setError('');
+      await saveShelf(library).catch(() => {});
     } catch {
       const local = await savedShelf().catch(() => undefined);
-      if (local) {
-        setSession({ profile: local.profile });
-        setItems(local.items);
-        setOffline(true);
-      } else {
-        setSession({});
-        setError('EricFeed is unavailable. Connect to the internet to open your library.');
-      }
+      if (local) setItems(local.items);
+      setOffline(true);
+      setError(androidLocal
+        ? 'Connect your phone to the Mac with feeder running, then try again.'
+        : 'feeder is unavailable. Connect to the internet to open your library.');
     }
   };
   useEffect(() => {
     refresh();
     window.addEventListener('online', refresh);
+    const visible = () => { if (document.visibilityState === 'visible' && navigator.onLine) void refresh(); };
+    document.addEventListener('visibilitychange', visible);
     const lost = () => setOffline(true);
     window.addEventListener('offline', lost);
-    return () => { window.removeEventListener('online', refresh); window.removeEventListener('offline', lost); };
+    return () => {
+      window.removeEventListener('online', refresh);
+      document.removeEventListener('visibilitychange', visible);
+      window.removeEventListener('offline', lost);
+    };
   }, []);
-  const wipe = async () => {
-    const response = await fetch('/auth/logout', { method: 'POST' });
-    if (!response.ok) throw new Error('Could not sign out.');
-    await clearDevice();
-    Object.keys(localStorage).filter(key => key.startsWith('ericfeed-finished:')).forEach(key => localStorage.removeItem(key));
-    location.assign('/');
-  };
 
   <>
-  @if (session?.profile) {
-    <Library profile={session.profile!} items={items} offline={offline} refresh={refresh} wipe={wipe} />
-  } @else {
-    <main class="sign-in">
-      <img src="/icon.svg" alt="" width="48" height="48"/>
-      <h1>EricFeed</h1>
-      <p>Your private reading library.</p>
-      @if (!session) { <p role="status">Opening your library…</p> }
-      @if (error) { <p role="alert">{error}</p> }
-      @if (session?.google) { <a class="app-button" data-variant="primary" href="/auth/google">Sign in with Google</a> }
-      @if (session?.local) {
-        <form action="/auth/local" method="post"><button class="app-button" data-variant="primary">Open local library</button></form>
-      }
-      @if (session && !session.google && !session.local && !error) { <p>Google sign-in is awaiting setup.</p> }
-    </main>
-  }
+    @if (items) {
+      <Library items={items} offline={offline} refresh={refresh} install={install} />
+    } @else {
+      <main class="library-loading">
+        <h1>feeder</h1>
+        @if (error) {
+          <>
+            <p role="alert">{error}</p>
+            <button type="button" class="app-button" onClick={refresh}>Try again</button>
+          </>
+        } @else {
+          <p role="status">Opening your library…</p>
+        }
+        @if (import.meta.env.MODE === 'android') {
+          <p><a href="/android/backend">Library backend</a></p>
+        }
+      </main>
+    }
   </>
 }

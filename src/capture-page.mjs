@@ -31,8 +31,22 @@ export function inspectPage(mode = 'article', page = globalThis) {
   const embedded = archive && [attr('link[rel="canonical"]', 'href'),
     ...[...document.querySelectorAll('#HEADER a[href]')].map(anchor => anchor.getAttribute('href'))]
     .map(value => value?.match(/^https?:\/\/[^/]+\/(?:[\d.-]+\/)?(https?:\/\/.+)$/)?.[1]).find(Boolean);
+  const substackReader = hostname === 'substack.com' && /^\/home\/post\/p-\d+\/?$/.test(location.pathname);
+  const readerArticle = substackReader ? read('article.newsletter-post, article') : null;
+  const readerHeadline = clean(structured?.headline || attr('meta[property="og:title"]'));
+  const readerTabTitle = document.title?.replace(/^\(\d+\)\s*/, '');
+  const readerLinks = [...(readerArticle?.querySelectorAll('a[href]') ?? [])];
+  const readerPost = readerLinks.map(anchor => {
+    const url = absolute(anchor.getAttribute('href'));
+    const headline = clean(anchor.getAttribute('aria-label') || plain(anchor));
+    if (!url || !headline) return;
+    const target = new URL(url);
+    if (target.protocol !== 'https:' || target.origin === location.origin || !/^\/p\/[^/]+\/?$/.test(target.pathname)) return;
+    if (headline === readerHeadline || readerTabTitle?.startsWith(headline + ' - ')) return { url, headline };
+  }).find(Boolean);
   const candidates = [
     embedded,
+    readerPost?.url,
     attr('link[rel="canonical"]', 'href'), attr('meta[property="og:url"]'),
     structured?.mainEntityOfPage?.['@id'], structured?.url,
     ...(archive ? [...document.querySelectorAll('#HEADER a[href], #SHARE_LONGLINK')]
@@ -45,18 +59,25 @@ export function inspectPage(mode = 'article', page = globalThis) {
   }) ?? (archive ? undefined : location.href);
   const host = new URL(publisherUrl ?? location.href).hostname;
   const isTime = host === 'time.com' || host === 'www.time.com';
+  const espnStory = /^(?:www\.)?espn\.com$/.test(hostname) && /\/story\/_\/id\/\d+(?:\/|$)/.test(location.pathname);
   const sourceNames = {
     'www.ft.com': 'FT Alphaville', 'ft.com': 'FT Alphaville',
     'www.theatlantic.com': 'The Atlantic', 'www.newyorker.com': 'The New Yorker',
     'www.nytimes.com': 'The New York Times', '1234kyle5678.substack.com': 'The Trend Report',
     'www.personalcanon.com': 'Personal Canon',
   };
-  const isNewsletter = /(?:^|\.)substack\.com$/.test(host) || host === 'www.personalcanon.com';
-  const readerSubscribe = host === 'substack.com' && attr('article a[href*="/subscribe?"]', 'href');
-  const readerOrigin = readerSubscribe && new URL(readerSubscribe, location.href).origin;
-  const name = (readerOrigin === 'https://www.slowboring.com' ? 'Slow Boring' : null) || sourceNames[host] || clean(structured?.publisher?.name) ||
+  const isNewsletter = substackReader || /(?:^|\.)substack\.com$/.test(host) || host === 'www.personalcanon.com';
+  const readerSubscribe = host === 'substack.com' && absolute(attr('article a[href*="/subscribe?"]', 'href'));
+  const readerOrigin = readerPost ? new URL(readerPost.url).origin : readerSubscribe && new URL(readerSubscribe).origin;
+  const readerName = readerOrigin && readerLinks.map(anchor => {
+    const url = absolute(anchor.getAttribute('href'));
+    return url && url === readerOrigin + '/' ? clean(plain(anchor)) : undefined;
+  }).find(Boolean);
+  const readerSuffix = readerPost && readerTabTitle?.startsWith(readerPost.headline + ' - ')
+    ? clean(readerTabTitle.slice(readerPost.headline.length + 3)) : undefined;
+  const name = (espnStory && 'ESPN') || readerName || readerSuffix || (readerOrigin === 'https://www.slowboring.com' ? 'Slow Boring' : null) || sourceNames[host] || clean(structured?.publisher?.name) ||
     attr('meta[property="og:site_name"]') || host.replace(/^www\./, '');
-  const title = (archive && plain(read('#CONTENT article h1'))) || clean(structured?.headline) || attr('meta[property="og:title"]') || plain(read('h1')) || document.title;
+  const title = (espnStory && plain(read('article.article h1'))) || (archive && plain(read('#CONTENT article h1'))) || readerPost?.headline || clean(structured?.headline) || attr('meta[property="og:title"]') || plain(read('h1')) || document.title;
   const date = String(structured?.datePublished ?? attr('meta[property="article:published_time"]') ?? '').slice(0, 10);
   const authors = [].concat(structured?.author ?? attr('meta[name="author"]') ?? [])
     .map(author => clean(typeof author === 'string' ? author : author?.name)).filter(Boolean);
@@ -88,13 +109,15 @@ export function inspectPage(mode = 'article', page = globalThis) {
     '[itemprop="articleBody"]', '.article__body', '.n-content-body',
   ];
   const timeStory = isTime ? read('main article:has([data-testid="paragraph-content"])') : null;
-  const articleRoot = timeStory ?? selectors.slice(1).map(read).find(Boolean)
-    ?? (archive ? read('#CONTENT article, #CONTENT [itemprop="articleBody"], #CONTENT main, #CONTENT') : null)
-    ?? read('main article, article, main');
+  const ftStory = ft ? read('#article-body.n-content-body, article.n-content-body') : null;
+  const articleRoot = espnStory ? read('article.article .article-body') : ftStory ?? timeStory ?? selectors.slice(1).map(read).find(Boolean)
+    ?? (archive ? read('#CONTENT article, #CONTENT [itemprop="articleBody"], #CONTENT main, #CONTENT')
+      ?? read('main article, article, main') : null);
+  let articleContainer = articleRoot?.closest('article') ?? articleRoot;
   let roots = host === 'www.nytimes.com' && !archive && document.querySelectorAll(selectors[0]).length
     ? [...document.querySelectorAll(selectors[0])] : articleRoot ? [articleRoot] : [];
   // Archive.is converts prose paragraphs to styled divs in these snapshots.
-  let flattened = false;
+  const flattened = new Set();
   if (archive && articleRoot && !articleRoot.querySelector('p')) {
     const styles = {
       'www.nytimes.com': /font-family:nyt-imperial[^;]+;font-size:20px/i,
@@ -109,35 +132,85 @@ export function inspectPage(mode = 'article', page = globalThis) {
       const prose = host === 'www.newyorker.com'
         ? matches.filter(node => /TNY Adobe Caslon Pro/i.test(node.parentElement?.parentElement?.getAttribute('style') ?? ''))
         : matches;
-      roots = prose;
-      flattened = true;
+      for (const paragraph of prose) flattened.add(paragraph);
+      // Keep the figures outside the prose blocks, including the lead above the body.
+      const scope = articleContainer ?? articleRoot;
+      const proseContainer = prose[0]?.parentElement;
+      roots = [...scope.querySelectorAll('div[style], figure, img')].filter(node => {
+        if (flattened.has(node)) return true;
+        if (node.localName === 'figure') return node.querySelector('img') && !node.parentElement?.closest('figure');
+        if (node.localName !== 'img' || node.closest('figure')) return false;
+        for (let parent = node.parentElement; parent && parent !== scope; parent = parent.parentElement) {
+          if (flattened.has(parent)) return false;
+        }
+        return node.matches('#article-lead-image, [itemprop="image"]') ||
+          proseContainer?.contains(node) || articleRoot.querySelector('#article-body, [itemprop="articleBody"]')?.contains(node);
+      });
     }
   }
   const omit = 'script,style,form,iframe,object,embed,button,nav,aside,footer,header,svg,video,template,noscript,' +
     '[hidden],[aria-hidden="true"],[class*="subscription-widget"],[class*="paywall"],[class*="share-dialog"],' +
-    '[class*="newsletter"],[class*="related-article"],[data-component="related-links"]' +
-    (isTime ? ',[data-ad-wrapper]' : '');
+    '[class*="related-article"],[data-component="related-links"]' +
+    (isTime ? ',[data-ad-wrapper]' : '') +
+    (espnStory ? ',.article-meta,.content-reactions,.ad-300,#vs_design-inline' : '');
+  const pageChrome = '[role="navigation"],[role="banner"],[role="contentinfo"],[role="complementary"],' +
+    '[role="dialog"],#comments,.comments,.discussion,.related-posts';
   const paywall = 'continue reading with|unlock (?:this|the full) (?:article|post)|subscribe (?:to read|to unlock|for full)|this post is for (?:paid )?subscribers|you.ve reached your article limit|checking your browser|verify (?:that )?you are human|enable javascript and cookies to continue|already a subscriber\\?|paid subscribers only|want to read the full article';
   const hasPreview = new RegExp(paywall, 'i').test(plain(
-    archive ? articleRoot : read('article.newsletter-post') ?? read('main, [role="main"]') ?? document.body
+    archive || espnStory ? articleRoot : read('article.newsletter-post') ?? read('main, [role="main"]') ?? document.body
   ));
   const blocks = [];
   const allowed = new Set('p h2 h3 h4 h5 blockquote em strong i b a br hr ul ol li figure figcaption sup sub table thead tbody tr th td img pre code dl dt dd'.split(' '));
   const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-  function render(node) {
+  const suppressed = node => node.matches('[hidden],[aria-hidden="true"]') ||
+    /(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(node.getAttribute('style') ?? '');
+  function srcset(value = '') {
+    const candidates = [];
+    let remaining = value ?? '';
+    while (remaining) {
+      const match = /^[\s,]*(\S+)([\s\S]*)$/.exec(remaining);
+      if (!match) break;
+      const [, token, rest] = match;
+      const url = absolute(token.replace(/,+$/, ''));
+      const descriptor = token.endsWith(',') ? '' : rest.split(',', 1)[0];
+      if (url) candidates.push({ url, size: parseFloat(descriptor) || 1 });
+      remaining = token.endsWith(',') ? rest : rest.slice(descriptor.length + 1);
+    }
+    return candidates.sort((a, b) => b.size - a.size).map(candidate => candidate.url);
+  }
+  function imageUrl(node) {
+    const size = ['width', 'height'].map(attr => parseFloat(node.getAttribute(attr)));
+    if (node.naturalWidth === 1 || node.naturalHeight === 1 || size.some(value => value === 1)) return;
+    const picture = node.closest('picture');
+    const original = archive && absolute(node.getAttribute('currentsourceurl'));
+    const lazySources = [node, ...(picture?.querySelectorAll('source[data-srcset]') ?? [])];
+    return original || lazySources.flatMap(source => srcset(source.getAttribute('data-srcset')))[0] ||
+      absolute(node.getAttribute('data-src')) || absolute(node.getAttribute('data-lazy-src')) ||
+      absolute(node.currentSrc) || [node, ...(picture?.querySelectorAll('source[srcset]') ?? [])]
+        .flatMap(source => srcset(source.getAttribute('srcset')))[0] || absolute(node.getAttribute('src'));
+  }
+  function renderImage(node) {
+    const src = imageUrl(node);
+    return src ? '<img src="' + escape(src) + '" alt="' + escape(node.getAttribute('alt') ?? '') + '">' : '';
+  }
+  function render(node, fallbackRoot) {
     if (node.nodeType === 3) return escape(node.textContent);
-    if (node.nodeType !== 1 || node.matches(omit) || /(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(node.getAttribute('style') ?? '')) return '';
+    if (node.nodeType !== 1 || suppressed(node)) return '';
+    if (espnStory && node.matches('aside.inline-photo')) {
+      const figure = node.querySelector('figure');
+      return figure ? render(figure) : '';
+    }
+    if (node.matches(omit) || (fallbackRoot && node.matches(pageChrome))) return '';
+    // TIME's article root uses a newsletter-related class to adjust spacing.
+    if (node !== timeStory && node !== fallbackRoot && node.matches('[class*="newsletter"]')) return '';
     const tag = node.localName;
     if (tag === 'p' && (/^(?:advertisement|give a gift subscription|upgrade to paid)$/i.test(plain(node))
         || (isTime && /opinions expressed do not necessarily reflect the views of time/i.test(plain(node)))
         || (host === 'yalereview.org' && /^read .{1,120}(?:story|essay|poem|review),/i.test(plain(node)))
         || (host === '1234kyle5678.substack.com' && /gift a subscription below/i.test(plain(node))))) return '';
-    if (tag === 'img') {
-      const src = absolute(node.currentSrc || node.getAttribute('data-src') || node.getAttribute('src'));
-      return src ? '<img src="' + escape(src) + '" alt="' + escape(node.getAttribute('alt') ?? '') + '">' : '';
-    }
+    if (tag === 'img') return renderImage(node);
     if (tag === 'br' || tag === 'hr') return '<' + tag + '>';
-    const inner = [...node.childNodes].map(render).join('');
+    const inner = [...node.childNodes].map(child => render(child, fallbackRoot)).join('');
     if (!inner.trim()) return '';
     if (tag === 'p' || tag === 'blockquote') blocks.push(clean(plain(node)));
     if (!allowed.has(tag)) return inner;
@@ -145,19 +218,53 @@ export function inspectPage(mode = 'article', page = globalThis) {
     const link = href && (href.startsWith('#') ? href : absolute(href));
     return '<' + tag + (link ? ' href="' + escape(link) + '"' : '') + '>' + inner + '</' + tag + '>';
   }
-  const html = roots.map(root => {
-    if (!flattened) return render(root);
+  let html = roots.map(root => {
+    if (flattened.size) {
+      for (let parent = root.parentElement; parent && parent !== articleContainer; parent = parent.parentElement) {
+        if (suppressed(parent) || parent.matches('nav,footer,[class*="related-article"],[data-component="related-links"]')) return '';
+      }
+    }
+    if (!flattened.has(root)) return render(root);
     const html = render(root);
     if (html) blocks.push(plain(root));
     return html ? '<p>' + html + '</p>' : '';
   }).join('');
-  const words = blocks.join(' ').split(/\s+/).length;
-  const complete = Boolean(!hasPreview && roots.length && blocks.length >= 3 && words >= 90);
-  const coverUrl = archive ? undefined : attr('meta[property="og:image"]');
+  const wordCount = () => blocks.join(' ').split(/\s+/).filter(Boolean).length;
+  let stats = { words: wordCount(), paragraphs: blocks.length, tail: blocks.at(-1)?.slice(-140) };
+  const hasEnoughProse = ({ words, paragraphs }) => paragraphs >= 3 && words >= 90;
+  if (!hasPreview && !archive && !hasEnoughProse(stats)) {
+    const storySelector = 'article, [role="article"]';
+    const mainSelector = 'main, [role="main"]';
+    const storyRoots = [...document.querySelectorAll(storySelector)];
+    const mainRoots = [...document.querySelectorAll(mainSelector)];
+    // On listing pages, avoid pooling short previews from multiple stories into one copy.
+    const candidates = [...storyRoots, ...mainRoots.filter(root => root.querySelectorAll(storySelector).length <= 1)];
+    if (!storyRoots.length && !mainRoots.length && read('h1') && document.body) candidates.push(document.body);
+    let best;
+    for (const root of candidates) {
+      if (best && !root.matches(storySelector)) break;
+      if (root.closest(omit + ',' + pageChrome)) continue;
+      blocks.length = 0;
+      const candidate = render(root, root);
+      const candidateStats = { words: wordCount(), paragraphs: blocks.length, tail: blocks.at(-1)?.slice(-140) };
+      if (!hasEnoughProse(candidateStats)) continue;
+      if (!best || candidateStats.words > best.stats.words) best = { root, html: candidate, stats: candidateStats };
+    }
+    if (best) {
+      html = best.html;
+      stats = best.stats;
+      articleContainer = best.root;
+    }
+  }
+  const complete = !hasPreview && hasEnoughProse(stats);
+  const lead = articleContainer?.querySelector('#article-lead-image, img[itemprop="image"], [itemprop="image"] img, header img');
+  const structuredImages = [].concat(structured?.image ?? []).map(value => typeof value === 'string' ? value : value?.url ?? value?.contentUrl);
+  const coverUrl = (!archive && [attr('meta[property="og:image"]'), ...structuredImages].map(absolute).find(Boolean)) ||
+    (lead && imageUrl(lead));
   return {
-    schemaVersion: 1, pageUrl, article, listing,
+    schemaVersion: 1, pageUrl, article, listing: readerOrigin || listing,
     reason: complete ? undefined : hasPreview ? 'publisher_preview' : 'insufficient_body',
-    stats: { words, paragraphs: blocks.length, tail: blocks.at(-1)?.slice(-140) },
-    ...(complete ? { content: { html, ...(coverUrl && absolute(coverUrl) ? { coverUrl: absolute(coverUrl) } : {}) } } : {}),
+    stats,
+    ...(complete ? { content: { html, ...(coverUrl ? { coverUrl } : {}) } } : {}),
   };
 }

@@ -6,6 +6,7 @@ import './reader.css';
 
 applyPalette(readPalette());
 createRoot(document.getElementById('app')!).render(App, {});
-if ('serviceWorker' in navigator && import.meta.env.PROD) {
-  navigator.serviceWorker.register('/sw.js').catch(error => console.error('Offline shell:', error));
+if ('serviceWorker' in navigator && import.meta.env.PROD && import.meta.env.MODE !== 'android') {
+  navigator.serviceWorker.register('/sw.js', { updateViaCache: 'none' })
+    .catch(error => console.error('Offline shell:', error));
 }

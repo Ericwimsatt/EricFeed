@@ -108,9 +108,9 @@ export function parseBrowserCapture(value: unknown): BrowserCaptureRequest {
   return capture;
 }
 
-export function readingCopyPrefix(profileId: string, articleId: string, captureAttemptId: string): string {
-  if (![profileId, articleId, captureAttemptId].every((id) => /^[a-zA-Z0-9_-]+$/.test(id))) {
+export function readingCopyPrefix(articleId: string, captureAttemptId: string): string {
+  if (![articleId, captureAttemptId].every((id) => /^[a-zA-Z0-9_-]+$/.test(id))) {
     throw new TypeError("Invalid reading copy identifier");
   }
-  return `profiles/${profileId}/articles/${articleId}/captures/${captureAttemptId}/`;
+  return `articles/${articleId}/captures/${captureAttemptId}/`;
 }

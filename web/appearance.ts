@@ -1,13 +1,6 @@
-export type Palette = { accent: string; tint: string };
+type Palette = { accent: string; tint: string };
 
-export const palettes = [
-  { name: 'Evergreen', accent: '#115515', tint: '#d6f4d2' },
-  { name: 'Terracotta', accent: '#8a4433', tint: '#f4e3d9' },
-  { name: 'Ink Blue', accent: '#285574', tint: '#e2edf5' },
-  { name: 'Original', accent: '#414a80', tint: '#eeeff4' },
-];
-
-const defaultPalette = palettes[0];
+const defaultPalette = { accent: '#115515', tint: '#d6f4d2' };
 const storageKey = 'ericfeed-appearance';
 
 function luminance(hex: string) {
@@ -24,12 +17,10 @@ function contrast(first: string, second: string) {
   return Math.max(a, b) / Math.min(a, b);
 }
 
-export function paletteIssue({ accent, tint }: Palette) {
-  if (contrast(accent, '#f8f7f3') < 4.5) return 'Choose a darker accent for readable links and buttons.';
-  if (contrast('#282839', tint) < 4.5 || contrast(accent, tint) < 4.5) {
-    return 'Choose a lighter highlight or a darker accent for readable text on the highlight.';
-  }
-  return '';
+function hasReadableContrast({ accent, tint }: Palette) {
+  return contrast(accent, '#f8f7f3') >= 4.5
+    && contrast('#282839', tint) >= 4.5
+    && contrast(accent, tint) >= 4.5;
 }
 
 export function readPalette(): Palette {
@@ -37,17 +28,12 @@ export function readPalette(): Palette {
     const stored = JSON.parse(localStorage.getItem(storageKey) ?? 'null');
     const hex = /^#[0-9a-f]{6}$/i;
     if (typeof stored?.accent === 'string' && typeof stored?.tint === 'string'
-      && hex.test(stored.accent) && hex.test(stored.tint) && !paletteIssue(stored)) return stored;
+      && hex.test(stored.accent) && hex.test(stored.tint) && hasReadableContrast(stored)) return stored;
   } catch {}
   return defaultPalette;
 }
 
-export function applyPalette(palette: Palette, target = document.documentElement) {
-  target.style.setProperty('--accent', palette.accent);
-  target.style.setProperty('--tint', palette.tint);
-}
-
-export function savePalette(palette: Palette) {
-  localStorage.setItem(storageKey, JSON.stringify(palette));
-  applyPalette(palette);
+export function applyPalette(palette: Palette) {
+  document.documentElement.style.setProperty('--accent', palette.accent);
+  document.documentElement.style.setProperty('--tint', palette.tint);
 }

@@ -4,7 +4,7 @@ import { readFile, stat } from 'node:fs/promises';
 import { Readable } from 'node:stream';
 import { resolve, extname, sep } from 'node:path';
 import worker from '../src/server/worker.mjs';
-import { initProfile, localStorage } from './local-storage.mjs';
+import { localStorage } from './local-storage.mjs';
 import { requestFromNode, sendResponse } from './http.mjs';
 
 const root = resolve('dist');
@@ -13,7 +13,6 @@ const types = {
   '.html': 'text/html; charset=UTF-8', '.js': 'text/javascript', '.css': 'text/css', '.woff2': 'font/woff2',
   '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.svg': 'image/svg+xml', '.png': 'image/png',
 };
-env.LOCAL_ONLY = true;
 env.ASSETS = {
   async fetch(request) {
     const pathname = decodeURIComponent(new URL(request.url).pathname);
@@ -27,7 +26,6 @@ env.ASSETS = {
     } });
   },
 };
-await initProfile(env);
 const port = Number(process.env.PORT ?? 4173);
 const origin = 'http://127.0.0.1:' + port;
 createServer(async (incoming, outgoing) => {
@@ -44,4 +42,4 @@ createServer(async (incoming, outgoing) => {
     if (outgoing.headersSent || outgoing.destroyed) outgoing.destroy();
     else outgoing.writeHead(500).end();
   }
-}).listen(port, '127.0.0.1', () => console.log('EricFeed at ' + origin));
+}).listen(port, '127.0.0.1', () => console.log('feeder at ' + origin));
