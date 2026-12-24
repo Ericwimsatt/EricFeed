@@ -96,8 +96,7 @@ select { min-width: 148px; min-height: 42px; }
 .cover-placeholder img { width: clamp(19px, 16cqi, 38px); height: auto; aspect-ratio: 1; object-fit: contain; border-radius: 4px; }
 .cover-initials { font-family: Georgia, serif; font-size: clamp(1.05rem, 12cqi, 2rem); line-height: .95; }
 .publication { color: var(--accent); font-weight: 650; font-size: .82rem; display: flex; align-items: center; gap: 5px; }
-.card-cover-caption { position: absolute; inset: auto 0 0; padding: 24px var(--card-inset) 7px;
-  background: linear-gradient(#0000 16px, #13131b00 24px, #13131bbd); }
+.card-cover-caption { position: absolute; inset: auto 0 0; padding: 24px var(--card-inset) 7px; }
 .card-cover-caption .publication { color: #fff; align-items: start; line-height: 1.25; translate: 0 5px;
   filter: drop-shadow(0 1px 2px #13131b); }
 .card-cover-caption .publication svg { flex: none; }
