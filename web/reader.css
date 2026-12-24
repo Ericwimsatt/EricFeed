@@ -41,6 +41,8 @@ p { color: var(--muted); }
 .external-essays .publication { margin-top: 4px; }
 .library-header > p { margin: .5em 0 1em; }
 .library-header p:empty, .reader-status:empty { display: none; }
+.book-progress { display: grid; gap: 4px; width: min(100%, 22rem); margin-bottom: 1em; color: var(--muted); font-size: .85rem; }
+.book-progress progress { width: 100%; accent-color: var(--accent); }
 summary { cursor: pointer; width: fit-content; color: var(--accent); font-weight: 650; }
 .save-form { display: grid; gap: 8px; justify-items: start; padding: 20px 0; }
 textarea, input:not([type=checkbox]), select { border: 1px solid var(--line); border-radius: 8px; background: var(--surface); padding: 10px; }

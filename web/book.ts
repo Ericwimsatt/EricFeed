@@ -13,7 +13,7 @@ const xhtml = (title: string, body: string) => declaration +
   '<html xmlns="http://www.w3.org/1999/xhtml" xmlns:epub="http://www.idpf.org/2007/ops" lang="en">' +
   '<head><title>' + xml(title) + '</title><link rel="stylesheet" href="book.css"/></head><body>' + body + '</body></html>';
 
-export async function makeBook(items: Article[]) {
+export async function makeBook(items: Article[], onProgress?: (completed: number, total: number) => void) {
   const archive: Zippable = {
     mimetype: [strToU8('application/epub+zip'), { level: 0 }],
     'META-INF/container.xml': strToU8(declaration +
@@ -32,10 +32,9 @@ export async function makeBook(items: Article[]) {
   ];
   const spine = ['<itemref idref="cover"/>'];
   const excluded: string[] = [];
-  const ordered = [...items].sort((a, b) => Number(Boolean(b.is_favorite)) - Number(Boolean(a.is_favorite))
+  const ordered = items.filter(item => item.version).sort((a, b) => Number(Boolean(b.is_favorite)) - Number(Boolean(a.is_favorite))
     || (a.is_favorite ? compareFavoriteOrder(a, b) : b.added_at - a.added_at));
-  for (const item of ordered) {
-    if (!item.version) continue;
+  for (const [index, item] of ordered.entries()) {
     try {
       const copy = await downloadPackage(item, true);
       const chapter = 'chapter-' + spine.length;
@@ -63,6 +62,7 @@ export async function makeBook(items: Article[]) {
     } catch {
       excluded.push(item.title + ' · reading files unavailable on this device');
     }
+    onProgress?.(index + 1, ordered.length);
   }
   const count = favorites.length + recentlyAdded.length;
   if (!count) return { count, excluded, file: undefined };

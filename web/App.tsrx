@@ -345,6 +345,7 @@ function Library({ offline, items: libraryItems, refresh, install }: {offline: b
   const shelfPath = pathname.startsWith('//') ? '/' : pathname;
   const [message, setMessage] = useState('');
   const [pending, setPending] = useState(false);
+  const [bookProgress, setBookProgress] = useState<{ completed: number; total: number } | null>(null);
   const [savingFavorite, setSavingFavorite] = useState(false);
   const [favoriteError, setFavoriteError] = useState('');
   const [downloadCount, setDownloadCount] = useState(0);
@@ -512,9 +513,10 @@ function Library({ offline, items: libraryItems, refresh, install }: {offline: b
     setPending(true);
     setExcluded([]);
     setMessage('Preparing your book…');
+    setBookProgress({ completed: 0, total: items.length });
     try {
       if (!offline) await navigator.storage?.persist().catch(() => false);
-      const { file, excluded } = await makeBook(items);
+      const { file, excluded } = await makeBook(items, (completed, total) => setBookProgress({ completed, total }));
       if (file) {
         const url = URL.createObjectURL(file);
         const link = document.createElement('a');
@@ -527,7 +529,10 @@ function Library({ offline, items: libraryItems, refresh, install }: {offline: b
       setEpoch(value => value + 1);
       setMessage(file ? 'Book exported and saved to this device.' : 'No essays could be exported.');
     } catch (error) { setMessage('Could not export the book. ' + (error as Error).message); }
-    finally { setPending(false); }
+    finally {
+      setBookProgress(null);
+      setPending(false);
+    }
   };
   const add = async (event: SubmitEvent) => {
     event.preventDefault();
@@ -675,7 +680,18 @@ function Library({ offline, items: libraryItems, refresh, install }: {offline: b
             @if (downloadCount || import.meta.env.MODE === 'android') {
               <p>{downloadCount} {downloadCount === 1 ? 'essay' : 'essays'} ready offline</p>
             }
-            <p role="status">{message}</p>
+            <p role="status">{bookProgress && bookProgress.completed === bookProgress.total ? 'Packaging your EPUB…' : message}</p>
+            @if (bookProgress) {
+              <div class="book-progress">
+                @if (bookProgress.completed < bookProgress.total) { <>
+                  <progress max={bookProgress.total} value={bookProgress.completed} aria-label="Preparing essays for EPUB"
+                    aria-valuetext={bookProgress.completed + ' of ' + bookProgress.total + ' essays processed'}></progress>
+                  <span aria-hidden="true">{bookProgress.completed} of {bookProgress.total} essays processed</span>
+                </> } @else {
+                  <progress aria-label="Packaging your EPUB"></progress>
+                }
+              </div>
+            }
             @if (excluded.length) {
               <details><summary>Excluded essays</summary>
                 <ul>@for (const title of excluded; key title) { <li>{title}</li> }</ul>
