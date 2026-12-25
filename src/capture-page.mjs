@@ -155,15 +155,25 @@ export function inspectPage(mode = 'article', page = globalThis) {
     (espnStory ? ',.article-meta,.content-reactions,.ad-300,#vs_design-inline' : '');
   const pageChrome = '[role="navigation"],[role="banner"],[role="contentinfo"],[role="complementary"],' +
     '[role="dialog"],#comments,.comments,.discussion,.related-posts';
+  const suppressed = node => node.matches('[hidden],[aria-hidden="true"]') ||
+    /(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(node.getAttribute('style') ?? '');
   const paywall = 'continue reading with|unlock (?:this|the full) (?:article|post)|subscribe (?:to read|to unlock|for full)|this post is for (?:paid )?subscribers|you.ve reached your article limit|checking your browser|verify (?:that )?you are human|enable javascript and cookies to continue|already a subscriber\\?|paid subscribers only|want to read the full article';
-  const hasPreview = new RegExp(paywall, 'i').test(plain(
-    archive || espnStory ? articleRoot : read('article.newsletter-post') ?? read('main, [role="main"]') ?? document.body
+  const previewScope = archive || espnStory ? articleRoot : read('main, [role="main"]') ?? document.body;
+  const accessPrompt = /^(?:subscribe(?: for free)?|sign (?:in|up)|log in|register) to continue reading(?: (?:this|the full) (?:article|post))?[.!]?$/i;
+  const hasAccessPrompt = [...(previewScope?.querySelectorAll('h1,h2,h3,h4,h5,h6,p,button,a,[role="heading"]') ?? [])]
+    .some(node => {
+      if (!accessPrompt.test(clean(plain(node)))) return false;
+      for (let parent = node; parent; parent = parent.parentElement) {
+        if (suppressed(parent) || parent.matches(pageChrome)) return false;
+      }
+      return true;
+    });
+  const hasPreview = hasAccessPrompt || new RegExp(paywall, 'i').test(plain(
+    archive || espnStory ? articleRoot : read('article.newsletter-post') ?? previewScope
   ));
   const blocks = [];
   const allowed = new Set('p h2 h3 h4 h5 blockquote em strong i b a br hr ul ol li figure figcaption sup sub table thead tbody tr th td img pre code dl dt dd'.split(' '));
   const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-  const suppressed = node => node.matches('[hidden],[aria-hidden="true"]') ||
-    /(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(node.getAttribute('style') ?? '');
   function srcset(value = '') {
     const candidates = [];
     let remaining = value ?? '';

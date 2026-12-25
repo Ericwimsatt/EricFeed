@@ -213,6 +213,28 @@ test('capture falls back to the visible story when a publisher selector only fin
   assert.ok(inspect('<h1>The Crossing</h1><div>' + content + '</div>').content);
 });
 
+test('capture recognizes a free subscription gate after otherwise readable article prose', () => {
+  const location = new URL('https://journal.example/p/the-crossing?utm_campaign=post_embed');
+  const article = '<article class="newsletter-post"><div class="body markup">' + content + '</div></article>';
+  const canonical = '<link rel="canonical" href="https://journal.example/p/the-crossing">';
+  const inspect = afterArticle => inspectPage('article', {
+    location,
+    document: parseHTML('<html><head><title>The Crossing</title>' + canonical + '</head><body><main>' +
+      article + afterArticle + '</main></body></html>').document,
+  });
+  const gate = '<section><h2>Subscribe for free to <span>continue reading</span></h2>' +
+    '<form><input type="email"><button>Subscribe</button></form></section>';
+  const preview = inspect(gate);
+  assert.ok(preview.stats.words >= 90);
+  assert.equal(preview.reason, 'publisher_preview');
+  assert.equal(preview.content, undefined);
+  assert.equal(preview.article.publisherUrl, 'https://journal.example/p/the-crossing');
+
+  const complete = inspect('<div hidden>' + gate + '</div><h2>Subscribe for free to get new posts</h2>');
+  assert.match(complete.content.html, /finally reached home/);
+  assert.equal(complete.article.publisherUrl, preview.article.publisherUrl);
+});
+
 test('FT publication discovery excludes site navigation and keeps headline links', () => {
   const url = 'https://www.ft.com/content/f27f4db9-2e28-4cd5-ac78-ee364b0d7e69';
   const markup = '<html><head><title>Alphaville</title></head><body><nav><a href="' + url +

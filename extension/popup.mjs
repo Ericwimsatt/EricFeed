@@ -80,7 +80,9 @@ $('#save').onclick = () => {
   if (capture.content) return save(true);
   $('#alternate').hidden = true;
   $('#preview').hidden = false;
-  status('Full text is unavailable on this page.');
+  status(capture.reason === 'publisher_preview'
+    ? 'The publisher is showing a preview. Open the full article in this tab, then try saving again.'
+    : 'Feeder couldn’t find enough article text on this page.');
   $('#link').focus();
 };
 $('#link').onclick = () => save(false);
