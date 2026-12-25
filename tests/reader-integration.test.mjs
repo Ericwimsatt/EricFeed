@@ -137,6 +137,17 @@ test('the shared library saves complete copies, keeps previews out, and syncs pr
     const { articleId: extensionId } = await extensionSave.json();
     assert.equal(extensionId, automaticallySaved.articleId);
     assert.equal(await favoriteStatus(extensionId), 1);
+    const recent = {
+      ...article('Travel Review', 'https://example.com/recent', 'Saved for later', 'extension-recent'),
+      captureMode: 'recent',
+    };
+    const recentSave = await captureFromExtension(recent);
+    assert.equal(recentSave.status, 200);
+    const recentArticle = await recentSave.json();
+    assert.equal(recentArticle.status, 'ready_to_download');
+    assert.equal(await favoriteStatus(recentArticle.articleId), 0);
+    await captureFromExtension({ ...full, requestId: 'extension-resave', captureMode: 'recent' });
+    assert.equal(await favoriteStatus(extensionId), 1);
     const favoritePath = 'favorites/' + extensionId;
     assert.equal((await request(favoritePath, { favorite: 'false' })).status, 400);
     assert.equal((await request(favoritePath, { favorite: false })).status, 200);

@@ -53,7 +53,7 @@ Choose **Library backend → Production** before traveling if you switched to lo
 
 `npm run build` writes the unpacked extension to `dist-extension/`. Load it in Chrome and open it on an article or publication to save. Every installation sends its saves to the same hosted library.
 
-**Save Article** captures the rendered text and adds the article to **Favorites**. If full text is unavailable, **Save link only** leaves the entry under **Needs capture**. **Save Publication** opens a progress tab and saves up to 40 essays using your Chrome session. Feeder bundles available cover and inline images with each reading copy, keeps the text if an image is unavailable, and queues links that still need a manual capture. For FT it uses the Alphaville listing.
+**Save Article** captures the rendered text for **Recently added**. **Save to Favorites** captures the rendered text and adds the article to **Favorites**. If full text is unavailable, **Save link only** leaves the entry under **Needs capture**. **Save Publication** opens a progress tab and saves up to 40 essays using your Chrome session. Feeder bundles available cover and inline images with each reading copy, keeps the text if an image is unavailable, and queues links that still need a manual capture. For FT it uses the Alphaville listing.
 
 ## Hosted app
 

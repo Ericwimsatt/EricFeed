@@ -7,6 +7,7 @@ const libraryOrigin = 'https://feeder.gingernet.net';
 await chrome.storage.local.remove(['connection', 'libraryOrigin']);
 let tab;
 let capture;
+let previewButton;
 const status = message => { $('#status').textContent = message; };
 const local = host => host === '127.0.0.1' || host === 'localhost';
 
@@ -49,6 +50,7 @@ async function setup() {
     $('#listing-url').value = capture.listing ?? capture.article.publication.websiteUrl;
     $('#article-details').hidden = false;
     $('#save').disabled = false;
+    $('#favorite').disabled = false;
     $('#list').disabled = false;
   } catch {
     status('Open an article or publication in Chrome, then reopen feeder.');
@@ -56,7 +58,7 @@ async function setup() {
 }
 
 async function runAction(message, action) {
-  const controls = ['#save', '#list', '#link', '#cancel', '#save-listing'].map($).filter(control => !control.disabled);
+  const controls = ['#save', '#favorite', '#list', '#link', '#cancel', '#save-listing'].map($).filter(control => !control.disabled);
   controls.forEach(control => { control.disabled = true; });
   status(message);
   try { await action(); }
@@ -64,27 +66,34 @@ async function runAction(message, action) {
   finally { controls.forEach(control => { control.disabled = false; }); }
 }
 
-function save(full) {
+function save(full, captureMode) {
   return runAction('Saving article…', async () => {
     $('#alternate').hidden = true;
-    const value = { ...capture, requestId: crypto.randomUUID(), captureMode: 'article', content: full
+    const value = { ...capture, requestId: crypto.randomUUID(), captureMode, content: full
       ? { ...capture.content, userConfirmedComplete: true } : undefined };
     const result = await api('capture', value);
     $('#preview').hidden = true;
-    if (result.status === 'ready_to_download') status(full ? 'Saved to Favorites.' : 'Article saved.');
-    else if (full) status('Added to Favorites. The reading copy needs capture.');
+    const favorite = full && captureMode === 'article';
+    if (result.status === 'ready_to_download') status(favorite ? 'Saved to Favorites.' : 'Saved to Recently added.');
+    else if (full) status(favorite ? 'Added to Favorites. The reading copy needs capture.' : 'Article saved. The reading copy needs capture.');
     else status('Link saved under Needs capture.');
   });
 }
-$('#save').onclick = () => {
-  if (capture.content) return save(true);
+function requestArticleSave(event) {
+  const button = event.currentTarget;
+  if (capture.content) return save(true, button.dataset.captureMode);
+  previewButton = button;
   $('#alternate').hidden = true;
   $('#preview').hidden = false;
-  status('Full text is unavailable on this page.');
+  status(capture.reason === 'publisher_preview'
+    ? 'The publisher is showing a preview. Open the full article in this tab, then try saving again.'
+    : 'Feeder couldn’t find enough article text on this page.');
   $('#link').focus();
-};
-$('#link').onclick = () => save(false);
-$('#cancel').onclick = () => { $('#preview').hidden = true; status(''); $('#save').focus(); };
+}
+$('#save').onclick = requestArticleSave;
+$('#favorite').onclick = requestArticleSave;
+$('#link').onclick = () => save(false, previewButton.dataset.captureMode);
+$('#cancel').onclick = () => { $('#preview').hidden = true; status(''); previewButton.focus(); };
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 
