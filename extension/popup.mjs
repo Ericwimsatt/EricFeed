@@ -58,7 +58,7 @@ async function setup() {
 }
 
 async function runAction(message, action) {
-  const controls = ['#save', '#favorite', '#list', '#link', '#cancel', '#save-listing'].map($).filter(control => !control.disabled);
+  const controls = ['#save', '#favorite', '#list', '#partial', '#link', '#cancel', '#save-listing'].map($).filter(control => !control.disabled);
   controls.forEach(control => { control.disabled = true; });
   status(message);
   try { await action(); }
@@ -66,33 +66,38 @@ async function runAction(message, action) {
   finally { controls.forEach(control => { control.disabled = false; }); }
 }
 
-function save(full, captureMode) {
+function save(kind, captureMode) {
   return runAction('Saving article…', async () => {
     $('#alternate').hidden = true;
-    const value = { ...capture, requestId: crypto.randomUUID(), captureMode, content: full
-      ? { ...capture.content, userConfirmedComplete: true } : undefined };
-    const result = await api('capture', value);
+    const { partialContent, ...value } = capture;
+    const full = kind === 'full';
+    const content = full ? { ...capture.content, userConfirmedComplete: true }
+      : kind === 'partial' ? { ...partialContent, partial: true } : undefined;
+    const result = await api('capture', { ...value, requestId: crypto.randomUUID(), captureMode, content });
     $('#preview').hidden = true;
-    const favorite = full && captureMode === 'article';
-    if (result.status === 'ready_to_download') status(favorite ? 'Saved to Favorites.' : 'Saved to Recently added.');
-    else if (full) status(favorite ? 'Added to Favorites. The reading copy needs capture.' : 'Article saved. The reading copy needs capture.');
+    const favorite = Boolean(content) && captureMode === 'article';
+    if (content && result.partial) status(favorite ? 'Partial article saved to Favorites.' : 'Partial article saved to Recently added.');
+    else if (result.status === 'ready_to_download') status(favorite ? 'Saved to Favorites.' : 'Saved to Recently added.');
+    else if (content) status(favorite ? 'Added to Favorites. The reading copy needs capture.' : 'Article saved. The reading copy needs capture.');
     else status('Link saved under Needs capture.');
   });
 }
 function requestArticleSave(event) {
   const button = event.currentTarget;
-  if (capture.content) return save(true, button.dataset.captureMode);
+  if (capture.content) return save('full', button.dataset.captureMode);
   previewButton = button;
   $('#alternate').hidden = true;
   $('#preview').hidden = false;
+  $('#partial').hidden = !capture.partialContent;
   status(capture.reason === 'publisher_preview'
     ? 'The publisher is showing a preview. Open the full article in this tab, then try saving again.'
     : 'Feeder couldn’t find enough article text on this page.');
-  $('#link').focus();
+  $(capture.partialContent ? '#partial' : '#link').focus();
 }
 $('#save').onclick = requestArticleSave;
 $('#favorite').onclick = requestArticleSave;
-$('#link').onclick = () => save(false, previewButton.dataset.captureMode);
+$('#partial').onclick = () => save('partial', previewButton.dataset.captureMode);
+$('#link').onclick = () => save('link', previewButton.dataset.captureMode);
 $('#cancel').onclick = () => { $('#preview').hidden = true; status(''); previewButton.focus(); };
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
@@ -188,7 +193,7 @@ async function runPublication() {
       let outcome = queued.results[index];
       if (new URL(link.url).origin === allowedOrigin) {
         const essay = await readPublicationEssay(link.url);
-        if (essay && (outcome?.status !== 'ready_to_download' || essay.content.coverUrl || essay.content.html.includes('<img '))) {
+        if (essay && (outcome?.status !== 'ready_to_download' || outcome.partial || essay.content.coverUrl || essay.content.html.includes('<img '))) {
           try {
             outcome = await api('capture', {
               ...essay, requestId: requestId + ':essay:' + index, captureMode: 'publication', pageUrl: link.url,
@@ -199,8 +204,10 @@ async function runPublication() {
           }
         }
       }
-      if (outcome?.status === 'ready_to_download') readable++;
-      if (outcome?.imageCount > 0) illustrated++;
+      if (outcome?.status === 'ready_to_download' && !outcome.partial) {
+        readable++;
+        if (outcome.imageCount > 0) illustrated++;
+      }
       checked++;
     }
     status(`${readable} of ${checked} essays ready to read. ${checked - readable} need capture.` +

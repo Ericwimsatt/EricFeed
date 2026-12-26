@@ -10,14 +10,15 @@ export interface BrowserCaptureRequest {
     authors?: string[];
     publishedOn?: string;
   };
-  /** Missing when the extension has only a link or detects an incomplete page. */
-  content?: { html: string; coverUrl?: string; userConfirmedComplete?: boolean };
+  /** Missing when saving a link without a reading copy. */
+  content?: { html: string; coverUrl?: string; userConfirmedComplete?: boolean; partial?: boolean };
 }
 
 export interface BrowserCaptureResponse {
   articleId: string;
   status: "processing" | "needs_capture" | "ready_to_download";
   reasonCode?: string;
+  partial?: true;
 }
 
 export interface PackageAsset {
@@ -103,6 +104,11 @@ export function parseBrowserCapture(value: unknown): BrowserCaptureRequest {
     if (content.userConfirmedComplete !== undefined) {
       if (typeof content.userConfirmedComplete !== "boolean") throw new TypeError("content.userConfirmedComplete must be a boolean");
       capture.content.userConfirmedComplete = content.userConfirmedComplete;
+    }
+    if (content.partial !== undefined) {
+      if (typeof content.partial !== "boolean") throw new TypeError("content.partial must be a boolean");
+      if (content.partial && content.userConfirmedComplete) throw new TypeError("A partial copy cannot be confirmed complete");
+      capture.content.partial = content.partial;
     }
   }
   return capture;

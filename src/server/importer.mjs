@@ -127,11 +127,12 @@ async function runImport(env, id, selected) {
     await update('candidates=?', candidates.size);
     for (const item of candidates.values()) {
       try {
-        const known = await prepare(env, `SELECT status.reading_status FROM article_urls JOIN library_article_status AS status
+        const known = await prepare(env, `SELECT status.reading_status,status.is_partial FROM article_urls JOIN library_article_status AS status
           USING(article_id) WHERE url=?`, item.url).first();
-        const result = known?.reading_status === 'ready_to_download' ? { status: known.reading_status }
+        const result = known?.reading_status === 'ready_to_download' && !known.is_partial ? { status: known.reading_status }
           : await importArticle(env, item, { origin: 'automatic' });
-        await update(result.status === 'ready_to_download' ? 'processed=processed+1,ready=ready+1' : 'processed=processed+1,needs_capture=needs_capture+1');
+        await update(result.status === 'ready_to_download' && !result.partial
+          ? 'processed=processed+1,ready=ready+1' : 'processed=processed+1,needs_capture=needs_capture+1');
       } catch {
         errors.push(item.publication.name + ' · capture failed');
         await update('processed=processed+1,errors=?', JSON.stringify(errors));

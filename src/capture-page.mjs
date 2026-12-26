@@ -155,15 +155,31 @@ export function inspectPage(mode = 'article', page = globalThis) {
     (espnStory ? ',.article-meta,.content-reactions,.ad-300,#vs_design-inline' : '');
   const pageChrome = '[role="navigation"],[role="banner"],[role="contentinfo"],[role="complementary"],' +
     '[role="dialog"],#comments,.comments,.discussion,.related-posts';
+  const suppressed = node => node.matches('[hidden],[aria-hidden="true"]') ||
+    /(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(node.getAttribute('style') ?? '');
   const paywall = 'continue reading with|unlock (?:this|the full) (?:article|post)|subscribe (?:to read|to unlock|for full)|this post is for (?:paid )?subscribers|you.ve reached your article limit|checking your browser|verify (?:that )?you are human|enable javascript and cookies to continue|already a subscriber\\?|paid subscribers only|want to read the full article';
-  const hasPreview = new RegExp(paywall, 'i').test(plain(
-    archive || espnStory ? articleRoot : read('article.newsletter-post') ?? read('main, [role="main"]') ?? document.body
+  const previewScope = archive || espnStory ? articleRoot : read('main, [role="main"]') ?? document.body;
+  const accessPrompt = /^(?:subscribe(?: for free)?|sign (?:in|up)|log in|register) to continue reading(?: (?:this|the full) (?:article|post))?[.!]?$/i;
+  const hasAccessPrompt = [...(previewScope?.querySelectorAll('h1,h2,h3,h4,h5,h6,p,button,a,[role="heading"]') ?? [])]
+    .some(node => {
+      if (!accessPrompt.test(clean(plain(node)))) return false;
+      for (let parent = node; parent; parent = parent.parentElement) {
+        if (suppressed(parent) || parent.matches(pageChrome)) return false;
+      }
+      return true;
+    });
+  const hasPreview = hasAccessPrompt || new RegExp(paywall, 'i').test(plain(
+    archive || espnStory ? articleRoot : read('article.newsletter-post') ?? previewScope
   ));
+  function hiddenInPreview(node) {
+    if (!hasPreview) return false;
+    const style = page.getComputedStyle?.(node);
+    return suppressed(node) || style?.display === 'none' || style?.visibility === 'hidden' ||
+      style?.visibility === 'collapse' || style?.contentVisibility === 'hidden' || style?.opacity === '0';
+  }
   const blocks = [];
   const allowed = new Set('p h2 h3 h4 h5 blockquote em strong i b a br hr ul ol li figure figcaption sup sub table thead tbody tr th td img pre code dl dt dd'.split(' '));
   const escape = value => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
-  const suppressed = node => node.matches('[hidden],[aria-hidden="true"]') ||
-    /(?:display\s*:\s*none|visibility\s*:\s*hidden)/i.test(node.getAttribute('style') ?? '');
   function srcset(value = '') {
     const candidates = [];
     let remaining = value ?? '';
@@ -195,15 +211,16 @@ export function inspectPage(mode = 'article', page = globalThis) {
   }
   function render(node, fallbackRoot) {
     if (node.nodeType === 3) return escape(node.textContent);
-    if (node.nodeType !== 1 || suppressed(node)) return '';
+    if (node.nodeType !== 1 || suppressed(node) || hiddenInPreview(node)) return '';
     if (espnStory && node.matches('aside.inline-photo')) {
       const figure = node.querySelector('figure');
       return figure ? render(figure) : '';
     }
-    if (node.matches(omit) || (fallbackRoot && node.matches(pageChrome))) return '';
+    if (node.matches(omit) || ((fallbackRoot || hasPreview) && node.matches(pageChrome))) return '';
     // TIME's article root uses a newsletter-related class to adjust spacing.
     if (node !== timeStory && node !== fallbackRoot && node.matches('[class*="newsletter"]')) return '';
     const tag = node.localName;
+    if (hasPreview && /^(?:p|a|h[1-6])$/.test(tag) && accessPrompt.test(clean(plain(node)))) return '';
     if (tag === 'p' && (/^(?:advertisement|give a gift subscription|upgrade to paid)$/i.test(plain(node))
         || (isTime && /opinions expressed do not necessarily reflect the views of time/i.test(plain(node)))
         || (host === 'yalereview.org' && /^read .{1,120}(?:story|essay|poem|review),/i.test(plain(node)))
@@ -218,36 +235,43 @@ export function inspectPage(mode = 'article', page = globalThis) {
     const link = href && (href.startsWith('#') ? href : absolute(href));
     return '<' + tag + (link ? ' href="' + escape(link) + '"' : '') + '>' + inner + '</' + tag + '>';
   }
+  function renderRoot(root, fallbackRoot) {
+    for (let parent = root.parentElement; hasPreview && parent; parent = parent.parentElement) {
+      if (hiddenInPreview(parent) || parent.matches(omit + ',' + pageChrome)) return '';
+    }
+    return render(root, fallbackRoot);
+  }
   let html = roots.map(root => {
     if (flattened.size) {
       for (let parent = root.parentElement; parent && parent !== articleContainer; parent = parent.parentElement) {
         if (suppressed(parent) || parent.matches('nav,footer,[class*="related-article"],[data-component="related-links"]')) return '';
       }
     }
-    if (!flattened.has(root)) return render(root);
-    const html = render(root);
+    if (!flattened.has(root)) return renderRoot(root);
+    const html = renderRoot(root);
     if (html) blocks.push(plain(root));
     return html ? '<p>' + html + '</p>' : '';
   }).join('');
-  const wordCount = () => blocks.join(' ').split(/\s+/).filter(Boolean).length;
-  let stats = { words: wordCount(), paragraphs: blocks.length, tail: blocks.at(-1)?.slice(-140) };
+  const proseStats = () => ({ words: blocks.join(' ').split(/\s+/).filter(Boolean).length,
+    paragraphs: blocks.length, tail: blocks.at(-1)?.slice(-140) });
+  let stats = proseStats();
   const hasEnoughProse = ({ words, paragraphs }) => paragraphs >= 3 && words >= 90;
-  if (!hasPreview && !archive && !hasEnoughProse(stats)) {
+  if (!archive && (hasPreview ? !stats.words : !hasEnoughProse(stats))) {
     const storySelector = 'article, [role="article"]';
     const mainSelector = 'main, [role="main"]';
     const storyRoots = [...document.querySelectorAll(storySelector)];
     const mainRoots = [...document.querySelectorAll(mainSelector)];
     // On listing pages, avoid pooling short previews from multiple stories into one copy.
     const candidates = [...storyRoots, ...mainRoots.filter(root => root.querySelectorAll(storySelector).length <= 1)];
-    if (!storyRoots.length && !mainRoots.length && read('h1') && document.body) candidates.push(document.body);
+    if (!hasPreview && !storyRoots.length && !mainRoots.length && read('h1') && document.body) candidates.push(document.body);
     let best;
     for (const root of candidates) {
       if (best && !root.matches(storySelector)) break;
       if (root.closest(omit + ',' + pageChrome)) continue;
       blocks.length = 0;
-      const candidate = render(root, root);
-      const candidateStats = { words: wordCount(), paragraphs: blocks.length, tail: blocks.at(-1)?.slice(-140) };
-      if (!hasEnoughProse(candidateStats)) continue;
+      const candidate = renderRoot(root, root);
+      const candidateStats = proseStats();
+      if (hasPreview ? !candidateStats.words : !hasEnoughProse(candidateStats)) continue;
       if (!best || candidateStats.words > best.stats.words) best = { root, html: candidate, stats: candidateStats };
     }
     if (best) {
@@ -261,10 +285,11 @@ export function inspectPage(mode = 'article', page = globalThis) {
   const structuredImages = [].concat(structured?.image ?? []).map(value => typeof value === 'string' ? value : value?.url ?? value?.contentUrl);
   const coverUrl = (!archive && [attr('meta[property="og:image"]'), ...structuredImages].map(absolute).find(Boolean)) ||
     (lead && imageUrl(lead));
+  const body = { html, ...(coverUrl ? { coverUrl } : {}) };
   return {
     schemaVersion: 1, pageUrl, article, listing: readerOrigin || listing,
     reason: complete ? undefined : hasPreview ? 'publisher_preview' : 'insufficient_body',
     stats,
-    ...(complete ? { content: { html, ...(coverUrl ? { coverUrl } : {}) } } : {}),
+    ...(complete ? { content: body } : hasPreview && stats.words ? { partialContent: body } : {}),
   };
 }

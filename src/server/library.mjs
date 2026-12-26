@@ -118,14 +118,17 @@ async function cleanCopy(capture, loadImage, { imageDeadline, requirePunctuatedE
   const paragraphs = [...document.querySelectorAll('p,blockquote,li')]
     .map(node => node.textContent.trim()).filter(Boolean);
   const text = paragraphs.join(' ');
-  if (previewMarker.test(text)) return { reason: 'publisher_preview' };
-  if (text.split(/\s+/).length < 90 || paragraphs.length < 3) return { reason: 'insufficient_body' };
-  const ending = paragraphs.at(-1)
-    .replace(/\s*♦\s*$/, '')
-    .replace(/\s*\p{Extended_Pictographic}\s*$/u, '.')
-    .replace(/\s*[—–]\s*(?:With reporting by .+|[\p{Lu}][\p{L}'’.-]+(?: [\p{Lu}][\p{L}'’.-]+){0,4})$/u, '')
-    .replace(/\s*\d+(?:\s+\d+)*$/, '');
-  if (requirePunctuatedEnding && !/[.!?…][”’"')\]»]*$/.test(ending)) return { reason: 'unconfirmed_ending' };
+  if (!text) return { reason: 'insufficient_body' };
+  if (!capture.content.partial) {
+    if (previewMarker.test(text)) return { reason: 'publisher_preview' };
+    if (text.split(/\s+/).length < 90 || paragraphs.length < 3) return { reason: 'insufficient_body' };
+    const ending = paragraphs.at(-1)
+      .replace(/\s*♦\s*$/, '')
+      .replace(/\s*\p{Extended_Pictographic}\s*$/u, '.')
+      .replace(/\s*[—–]\s*(?:With reporting by .+|[\p{Lu}][\p{L}'’.-]+(?: [\p{Lu}][\p{L}'’.-]+){0,4})$/u, '')
+      .replace(/\s*\d+(?:\s+\d+)*$/, '');
+    if (requirePunctuatedEnding && !/[.!?…][”’"')\]»]*$/.test(ending)) return { reason: 'unconfirmed_ending' };
+  }
 
   const cover = capture.content.coverUrl && safeAbsolute(capture.content.coverUrl);
   if (cover && !images.has(cover)) images.set(cover, 'image-' + (images.size + 1));
@@ -180,7 +183,7 @@ async function recordEntry(env, capture, origin, favorite) {
         ELSE COALESCE(articles.publication_id, excluded.publication_id) END,
       published_on = COALESCE(articles.published_on, excluded.published_on)`,
     articleId, website ?? null, publicationId ?? null, capture.article.title, capture.article.publishedOn ?? null, date,
-    Boolean(capture.content) ? 1 : 0, resolvedReaderPost ? 1 : 0);
+    capture.content && !capture.content.partial ? 1 : 0, resolvedReaderPost ? 1 : 0);
   if (resolvedReaderPost) {
     add("UPDATE article_urls SET kind='alias' WHERE article_id=? AND url=? AND kind='publisher'", articleId, page);
   }
@@ -208,15 +211,17 @@ async function recordEntry(env, capture, origin, favorite) {
 
 export async function saveCapture(env, input, options = {}) {
   const capture = parseBrowserCapture(input);
+  const partial = Boolean(capture.content?.partial);
   const origin = options.origin ?? 'manual';
   const existingRequest = await first(env, 'SELECT article_id FROM library_saves WHERE origin=? AND request_id=?',
     origin, capture.requestId);
   const articleId = existingRequest?.article_id ?? await recordEntry(env, capture, origin,
-    options.favorite && capture.content?.userConfirmedComplete);
+    options.favorite && (partial || capture.content?.userConfirmedComplete));
   // Keep capture IDs stable so retries still resolve pre-migration attempts.
   const captureId = 'c-' + (await sha256(encoder.encode('owner\n' + origin + '\n' + capture.requestId))).slice(0, 40);
   const method = options.method ?? (isArchive(capture.pageUrl) ? 'archive_snapshot' : 'browser_tab');
-  const evidence = options.evidence ?? (capture.content?.userConfirmedComplete ? 'user_confirmed' : null);
+  const evidence = partial ? 'user_confirmed'
+    : options.evidence ?? (capture.content?.userConfirmedComplete ? 'user_confirmed' : null);
   const start = Date.now();
   const previous = await first(env, 'SELECT status,reason_code FROM capture_attempts WHERE id=?', captureId);
   let reason = options.reason ?? (!capture.content ? 'link_only' : 'unverified_body');
@@ -226,38 +231,53 @@ export async function saveCapture(env, input, options = {}) {
     const loadImage = options.loadImage ?? (url => boundedFetch(url, { assets: true, signal: imageDeadline }));
     const cleaned = await cleanCopy(capture, loadImage, { imageDeadline, requirePunctuatedEnding: !userConfirmed });
     if (cleaned.files) {
-      const current = options.publicationCapture && await first(env, 'SELECT version FROM current_article_copies WHERE article_id=?', articleId);
-      if (current) {
+      const current = options.publicationCapture && await first(env, `SELECT version,is_partial FROM current_article_copies
+        JOIN article_copies USING(article_id,version) WHERE article_id=?`, articleId);
+      if (current && !current.is_partial && !partial) {
         const saved = await getManifest(env, articleId, current.version);
         if (saved && cleaned.files.size - 1 <= saved.manifest.images.length) {
           return { articleId, status: 'ready_to_download', imageCount: saved.manifest.images.length };
         }
       }
-      const previousCopy = await first(env, 'SELECT MAX(version) AS version FROM article_copies WHERE article_id=?', articleId);
-      const version = Math.max(Date.now(), (previousCopy?.version ?? 0) + 1);
       const prefix = readingCopyPrefix(articleId, captureId + '-' + crypto.randomUUID());
       const assets = [];
       for (const [path, { bytes, mediaType }] of cleaned.files) {
         await env.COPIES.put(prefix + path, bytes, { httpMetadata: { contentType: mediaType } });
         assets.push({ path, mediaType, byteLength: bytes.length, sha256: await sha256(bytes) });
       }
-      const manifest = {
-        schemaVersion: 1, articleId, copyVersion: version, body: assets.at(-1), images: assets.slice(0, -1),
-        coverPath: cleaned.coverPath,
-      };
       const key = prefix + 'manifest.json';
-      await env.COPIES.put(key, JSON.stringify(manifest), { httpMetadata: { contentType: 'application/json' } });
-      await env.DB.batch([
-        prepare(env, `INSERT OR IGNORE INTO capture_attempts
-          (id,article_id,method,source_url,started_at,finished_at,status,verification_method)
-          VALUES (?,?,?,?,?,?,'verified',?)`, captureId, articleId, method, capture.pageUrl, start, Date.now(), evidence),
-        prepare(env, `INSERT OR IGNORE INTO article_copies (article_id,version,capture_attempt_id,manifest_key,created_at)
-          VALUES (?,?,?,?,?)`, articleId, version, captureId, key, Date.now()),
-        prepare(env, `INSERT INTO current_article_copies SELECT article_id,version FROM article_copies WHERE capture_attempt_id=?
-          ON CONFLICT(article_id) DO UPDATE SET version=excluded.version WHERE excluded.version > current_article_copies.version
-          AND (? = 0 OR current_article_copies.version = ?)`, captureId, Number(Boolean(options.publicationCapture)), current?.version ?? null),
-      ]);
-      const committed = await first(env, 'SELECT manifest_key FROM article_copies WHERE capture_attempt_id=?', captureId);
+      let committed;
+      // Concurrent saves can pick the same version before either commits its copy.
+      for (let attempt = 0; attempt < 3 && !committed; attempt++) {
+        const previousCopy = await first(env, 'SELECT MAX(version) AS version FROM article_copies WHERE article_id=?', articleId);
+        const version = Math.max(Date.now(), (previousCopy?.version ?? 0) + 1);
+        const manifest = {
+          schemaVersion: 1, articleId, copyVersion: version, body: assets.at(-1), images: assets.slice(0, -1),
+          coverPath: cleaned.coverPath,
+        };
+        await env.COPIES.put(key, JSON.stringify(manifest), { httpMetadata: { contentType: 'application/json' } });
+        await env.DB.batch([
+          prepare(env, `INSERT OR IGNORE INTO capture_attempts
+            (id,article_id,method,source_url,started_at,finished_at,status,verification_method)
+            SELECT ?,?,?,?,?,?,'verified',? WHERE NOT EXISTS (
+              SELECT 1 FROM article_copies WHERE article_id=? AND version=?
+            )`, captureId, articleId, method, capture.pageUrl, start, Date.now(), evidence, articleId, version),
+          prepare(env, `INSERT OR IGNORE INTO article_copies (article_id,version,capture_attempt_id,manifest_key,created_at,is_partial)
+            SELECT article_id,?,id,?,?,? FROM capture_attempts WHERE id=? AND status='verified'`,
+          version, key, Date.now(), Number(partial), captureId),
+          prepare(env, `INSERT INTO current_article_copies SELECT article_id,version FROM article_copies WHERE capture_attempt_id=?
+            ON CONFLICT(article_id) DO UPDATE SET version=excluded.version WHERE EXISTS (
+              SELECT 1 FROM article_copies AS incoming JOIN article_copies AS active USING(article_id)
+              WHERE incoming.article_id=excluded.article_id AND incoming.version=excluded.version
+                AND active.version=current_article_copies.version
+                AND (incoming.is_partial < active.is_partial OR (
+                  incoming.is_partial = active.is_partial AND incoming.version > active.version
+                  AND (? = 0 OR active.version = ?)
+                ))
+            )`, captureId, Number(Boolean(options.publicationCapture)), current?.version ?? null),
+        ]);
+        committed = await first(env, 'SELECT manifest_key FROM article_copies WHERE capture_attempt_id=?', captureId);
+      }
       if (committed?.manifest_key !== key) {
         await env.COPIES.delete([key, ...assets.map(asset => prefix + asset.path)]);
         if (!committed) throw new Error('copy_commit_conflict');
@@ -269,15 +289,16 @@ export async function saveCapture(env, input, options = {}) {
   if (!previous) await prepare(env, `INSERT OR IGNORE INTO capture_attempts
     (id,article_id,method,source_url,started_at,finished_at,status,reason_code)
     VALUES (?,?,?,?,?,?,'needs_capture',?)`, captureId, articleId, method, capture.pageUrl, start, Date.now(), reason).run();
-  const state = await first(env, 'SELECT reading_status,copy_version FROM library_article_status WHERE article_id=?', articleId);
+  const state = await first(env, 'SELECT reading_status,copy_version,is_partial FROM library_article_status WHERE article_id=?', articleId);
   const saved = options.publicationCapture && state.copy_version && await getManifest(env, articleId, state.copy_version);
   return { articleId, status: state.reading_status, reasonCode: state.reading_status === 'needs_capture' ? previous?.reason_code ?? reason : undefined,
+    ...(state.is_partial ? { partial: true } : {}),
     ...(saved ? { imageCount: saved.manifest.images.length } : {}) };
 }
 
 export async function listLibrary(env) {
   const { results } = await prepare(env, `SELECT status.article_id AS id, status.reading_status AS status,
-    status.copy_version AS version,status.added_at,status.saved_manually,status.saved_automatically,
+    status.copy_version AS version,status.is_partial,status.added_at,status.saved_manually,status.saved_automatically,
     entries.is_favorite,entries.favorited_at,
     articles.title, articles.published_on, COALESCE(publications.name,'Unknown publication') AS publication,
     publications.platform, publications.id AS publication_id, publications.website_url AS publication_website, COALESCE(

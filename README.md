@@ -61,6 +61,6 @@ Open the hosted library at [feeder.gingernet.net](https://feeder.gingernet.net/)
 
 The web app and Android viewer open the shared library directly. Anyone who can reach the hosted site can read its saved copies and change shared state. Cloudflare’s two UTC triggers run the import at 4 a.m. Pacific across daylight saving changes.
 
-Build with `npm run build:cloud`. Back up D1 and apply any pending migrations in order, including [the shared-library migration](migrations/0004_shared_library.sql) and [the Favorites ordering migration](migrations/0005_favorite_order.sql). Deploy the matching Worker build with `npx cf deploy --prebuilt` in the same rollout. Reload the unpacked extension and rebuild the Android viewer to pick up the client changes.
+Build with `npm run build:cloud`. Back up D1 and apply any pending migrations in order, including the migrations for [the shared library](migrations/0004_shared_library.sql), [Favorites ordering](migrations/0005_favorite_order.sql), and [partial copies](migrations/0006_partial_copies.sql). Deploy the matching Worker build with `npx cf deploy --prebuilt` in the same rollout. Reload the unpacked extension and rebuild the Android viewer to pick up the client changes.
 
 **After the trip** — Design authentication and accounts from scratch.

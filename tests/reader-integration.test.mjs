@@ -224,6 +224,90 @@ test('capture falls back to the visible story when a publisher selector only fin
   assert.ok(inspect('<h1>The Crossing</h1><div>' + content + '</div>').content);
 });
 
+test('capture recognizes a free subscription gate after otherwise readable article prose', () => {
+  const location = new URL('https://journal.example/p/the-crossing?utm_campaign=post_embed');
+  const article = '<article class="newsletter-post"><div class="body markup">' + content + '</div></article>';
+  const canonical = '<link rel="canonical" href="https://journal.example/p/the-crossing">';
+  const inspect = afterArticle => inspectPage('article', {
+    location,
+    document: parseHTML('<html><head><title>The Crossing</title>' + canonical + '</head><body><main>' +
+      article + afterArticle + '</main></body></html>').document,
+  });
+  const gate = '<section><h2>Subscribe for free to <span>continue reading</span></h2>' +
+    '<form><input type="email"><button>Subscribe</button></form></section>';
+  const preview = inspect(gate);
+  assert.ok(preview.stats.words >= 90);
+  assert.equal(preview.reason, 'publisher_preview');
+  assert.equal(preview.content, undefined);
+  assert.equal(preview.article.publisherUrl, 'https://journal.example/p/the-crossing');
+
+  const complete = inspect('<div hidden>' + gate + '</div><h2>Subscribe for free to get new posts</h2>');
+  assert.match(complete.content.html, /finally reached home/);
+  assert.equal(complete.article.publisherUrl, preview.article.publisherUrl);
+});
+
+test('an explicit partial save is readable until a full copy replaces it in place', async () => {
+  const dir = await mkdtemp(join(tmpdir(), 'ericfeed-partial-'));
+  const env = localStorage(dir);
+  try {
+    const url = 'https://example.com/essays/crossing';
+    const { document } = parseHTML('<html><head><title>The Crossing</title></head><body><main><article>' +
+      '<p>The early train carried our passengers inland.</p><p class="masked">Hidden continuation.</p>' +
+      '<p hidden>Hidden paragraph.</p><h2>Sign in to continue reading</h2></article></main></body></html>');
+    const preview = inspectPage('article', {
+      document, location: new URL(url),
+      getComputedStyle: node => ({ display: node.matches('.masked') ? 'none' : 'block' }),
+    });
+    assert.equal(preview.reason, 'publisher_preview');
+    assert.equal(preview.content, undefined);
+    assert.equal(preview.partialContent.html, '<p>The early train carried our passengers inland.</p>');
+
+    const fetch = (path, options) => worker.fetch(new Request(site + '/api/' + path, options), env, {});
+    const save = async payload => {
+      const response = await fetch('capture', {
+        method: 'POST',
+        headers: { Origin: 'chrome-extension://' + 'a'.repeat(32), 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      assert.equal(response.status, 200);
+      return response.json();
+    };
+    const { partialContent, ...metadata } = preview;
+    const partial = { ...metadata, requestId: 'partial', captureMode: 'article',
+      content: { ...partialContent, partial: true } };
+    const link = await save({ ...metadata, requestId: 'preview-link', captureMode: 'recent' });
+    assert.equal(link.status, 'needs_capture');
+    const saved = await save(partial);
+    assert.equal(saved.articleId, link.articleId);
+    assert.equal(saved.status, 'ready_to_download');
+    assert.equal(saved.partial, true);
+    assert.deepEqual(await save(partial), saved);
+    const readBody = async item => (await fetch('copies/' + item.id + '/' + item.version + '/article.html')).text();
+    const [before] = await listLibrary(env);
+    assert.equal(before.is_partial, 1);
+    assert.equal(before.is_favorite, 1);
+    assert.match(await readBody(before), /^<p id="block-1">The early train carried our passengers inland.<\/p>$/);
+
+    const full = { ...metadata, requestId: 'full', captureMode: 'publication',
+      content: { html: content } };
+    const upgraded = await save(full);
+    assert.equal(upgraded.articleId, saved.articleId);
+    assert.equal(upgraded.status, 'ready_to_download');
+    assert.equal(upgraded.partial, undefined);
+    const [after] = await listLibrary(env);
+    assert.equal(after.is_partial, 0);
+    assert.equal(after.is_favorite, 1);
+    assert.equal(after.added_at, before.added_at);
+    assert.ok(after.version > before.version);
+    assert.match(await readBody(after), /finally reached home/);
+    assert.equal((await save({ ...partial, requestId: 'later-preview' })).partial, undefined);
+    assert.deepEqual((await listLibrary(env)).map(item => [item.id, item.version, item.is_partial]),
+      [[after.id, after.version, 0]]);
+  } finally {
+    await rm(dir, { force: true, recursive: true });
+  }
+});
+
 test('FT publication discovery excludes site navigation and keeps headline links', () => {
   const url = 'https://www.ft.com/content/f27f4db9-2e28-4cd5-ac78-ee364b0d7e69';
   const markup = '<html><head><title>Alphaville</title></head><body><nav><a href="' + url +

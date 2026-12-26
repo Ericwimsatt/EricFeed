@@ -10,7 +10,7 @@ export function localStorage(root = '.ericfeed') {
   db.exec('BEGIN IMMEDIATE');
   try {
     for (const name of ['0001_article_library.sql', '0002_reader.sql', '0003_favorites.sql', '0004_shared_library.sql',
-      '0005_favorite_order.sql']) {
+      '0005_favorite_order.sql', '0006_partial_copies.sql']) {
       if (db.prepare('SELECT 1 FROM local_schema WHERE name=?').get(name)) continue;
       db.exec(readFileSync(new URL('../migrations/' + name, import.meta.url), 'utf8'));
       db.prepare('INSERT INTO local_schema VALUES (?)').run(name);
